@@ -165,7 +165,7 @@ export default function Navbar() {
                 to="/track-order"
                 className={({ isActive }) =>
                   classNames(
-                    "hover:text-primary-600 flex items-center gap-1.5 rounded-lg p-2 text-sm font-medium transition hover:bg-slate-100",
+                    "hover:text-primary-600 hidden items-center gap-1.5 rounded-lg p-2 text-sm font-medium transition hover:bg-slate-100 sm:flex",
                     isActive
                       ? "text-primary-600 bg-slate-100"
                       : "text-slate-600",
@@ -180,7 +180,7 @@ export default function Navbar() {
 
               <Link
                 to="/wishlist"
-                className="hover:text-primary-600 relative rounded-lg p-2 text-slate-600 transition hover:bg-slate-100"
+                className="hover:text-primary-600 relative hidden items-center justify-center rounded-lg p-2 text-slate-600 transition hover:bg-slate-100 min-[375px]:flex"
                 aria-label="Wishlist"
               >
                 <HeartIcon className="h-6 w-6" />
@@ -205,47 +205,50 @@ export default function Navbar() {
               </button>
 
               {isAuthenticated ? (
-                <Dropdown
-                  trigger={
-                    <span className="flex items-center gap-2 rounded-lg p-1.5 pr-2 transition hover:bg-slate-100">
-                      <Avatar user={user} size="sm" />
-                      <ChevronDownIcon className="hidden h-4 w-4 text-slate-400 sm:block" />
-                    </span>
-                  }
-                >
-                  <div className="border-b border-slate-100 px-4 py-3">
-                    <p className="flex items-center gap-1.5 text-sm font-semibold text-slate-800">
-                      <span className="truncate">{user.name}</span>
-                      <GoogleVerifiedBadge user={user} />
-                    </p>
-                    <p className="truncate text-xs text-slate-400">
-                      {user.email}
-                    </p>
-                  </div>
-                  {user.role === "ADMIN" && (
-                    <DropdownItem onClick={() => navigate("/admin")}>
-                      <Squares2X2Icon className="h-4.5 w-4.5" /> Admin Dashboard
-                    </DropdownItem>
-                  )}
-                  <DropdownItem onClick={() => navigate("/account")}>
-                    <UserCircleIcon className="h-4.5 w-4.5" /> My Account
-                  </DropdownItem>
-                  <DropdownItem onClick={() => navigate("/account/orders")}>
-                    <ClipboardDocumentListIcon className="h-4.5 w-4.5" /> My
-                    Orders
-                  </DropdownItem>
-                  <DropdownItem onClick={() => navigate("/account/settings")}>
-                    <Cog6ToothIcon className="h-4.5 w-4.5" /> Settings
-                  </DropdownItem>
-                  <div className="my-1 border-t border-slate-100" />
-                  <DropdownItem
-                    onClick={handleLogout}
-                    className="text-red-600 hover:bg-red-50 hover:text-red-700"
+                <div className="hidden min-[420px]:block">
+                  <Dropdown
+                    trigger={
+                      <span className="flex items-center gap-2 rounded-lg p-1.5 pr-2 transition hover:bg-slate-100">
+                        <Avatar user={user} size="sm" />
+                        <ChevronDownIcon className="hidden h-4 w-4 text-slate-400 sm:block" />
+                      </span>
+                    }
                   >
-                    <ArrowRightOnRectangleIcon className="h-4.5 w-4.5" /> Sign
-                    out
-                  </DropdownItem>
-                </Dropdown>
+                    <div className="border-b border-slate-100 px-4 py-3">
+                      <p className="flex items-center gap-1.5 text-sm font-semibold text-slate-800">
+                        <span className="truncate">{user.name}</span>
+                        <GoogleVerifiedBadge user={user} />
+                      </p>
+                      <p className="truncate text-xs text-slate-400">
+                        {user.email}
+                      </p>
+                    </div>
+                    {user.role === "ADMIN" && (
+                      <DropdownItem onClick={() => navigate("/admin")}>
+                        <Squares2X2Icon className="h-4.5 w-4.5" /> Admin
+                        Dashboard
+                      </DropdownItem>
+                    )}
+                    <DropdownItem onClick={() => navigate("/account")}>
+                      <UserCircleIcon className="h-4.5 w-4.5" /> My Account
+                    </DropdownItem>
+                    <DropdownItem onClick={() => navigate("/account/orders")}>
+                      <ClipboardDocumentListIcon className="h-4.5 w-4.5" /> My
+                      Orders
+                    </DropdownItem>
+                    <DropdownItem onClick={() => navigate("/account/settings")}>
+                      <Cog6ToothIcon className="h-4.5 w-4.5" /> Settings
+                    </DropdownItem>
+                    <div className="my-1 border-t border-slate-100" />
+                    <DropdownItem
+                      onClick={handleLogout}
+                      className="text-red-600 hover:bg-red-50 hover:text-red-700"
+                    >
+                      <ArrowRightOnRectangleIcon className="h-4.5 w-4.5" /> Sign
+                      out
+                    </DropdownItem>
+                  </Dropdown>
+                </div>
               ) : (
                 <Link
                   to="/login"

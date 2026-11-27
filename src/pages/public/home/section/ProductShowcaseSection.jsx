@@ -74,7 +74,12 @@ export default function ProductShowcaseSection({
         to={to}
         image={image}
       />
-      <ProductGrid products={products} loading={loading} skeletonCount={4} />
+      <ProductGrid
+        products={products}
+        loading={loading}
+        skeletonCount={4}
+        useBdtSymbol
+      />
     </section>
   );
 }

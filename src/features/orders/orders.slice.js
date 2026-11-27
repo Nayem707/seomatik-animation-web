@@ -1,5 +1,5 @@
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
-import { clearCart } from "@/features/cart/cart.slice";
+import { removeCartItemsByKeys } from "@/features/cart/cart.slice";
 import { api } from "@/services/api";
 import {
   toOrderStatusKey,
@@ -29,8 +29,7 @@ export const normalizeOrder = (order) => ({
     selectedSize: item.selectedSize || null,
     selectedPackageId: item.packageId || null,
     packageName: item.packageName || null,
-    packagePrice:
-      item.packagePrice != null ? Number(item.packagePrice) : null,
+    packagePrice: item.packagePrice != null ? Number(item.packagePrice) : null,
     image: getProductImage(item) || null,
     subtotal: Number(item.subtotal || 0),
   })),
@@ -85,12 +84,17 @@ export const fetchAdminOrders = createAsyncThunk(
       const statusKey = params.status
         ? toOrderStatusKey(params.status)
         : undefined;
+      const paymentStatusKey = params.paymentStatus
+        ? toPaymentStatusKey(params.paymentStatus)
+        : undefined;
       const response = await api.getOrders({
         page: params.page || 1,
         limit: params.limit || 100,
         ...(statusKey ? { status: statusKey } : {}),
+        ...(paymentStatusKey ? { paymentStatus: paymentStatusKey } : {}),
         ...(params.search ? { search: params.search } : {}),
         ...(params.customerType ? { customerType: params.customerType } : {}),
+        ...(params.sort ? { sort: params.sort } : {}),
       });
       return {
         items: (response?.data || []).map(normalizeOrder),
@@ -184,7 +188,15 @@ export const placeOrder = createAsyncThunk(
         return rejectWithValue("Your cart is empty");
       }
 
-      for (const item of cartItems) {
+      const selectedItemIds = new Set(getState().cart?.selectedItemIds || []);
+      const selectedCartItems = cartItems.filter((item) =>
+        selectedItemIds.has(item.itemKey),
+      );
+      if (selectedCartItems.length === 0) {
+        return rejectWithValue("Select at least one product to checkout");
+      }
+
+      for (const item of selectedCartItems) {
         if (!item?.id) {
           return rejectWithValue("Cart contains an invalid product");
         }
@@ -193,7 +205,7 @@ export const placeOrder = createAsyncThunk(
         }
       }
 
-      const items = cartItems.map((item) => ({
+      const items = selectedCartItems.map((item) => ({
         productId: item.id,
         quantity: item.quantity,
         ...(item.selectedColor ? { selectedColor: item.selectedColor } : {}),
@@ -208,13 +220,18 @@ export const placeOrder = createAsyncThunk(
         items,
       });
 
-      dispatch(clearCart());
+      dispatch(
+        removeCartItemsByKeys(selectedCartItems.map((item) => item.itemKey)),
+      );
       return normalizeOrder(response);
     } catch (error) {
       return rejectWithValue(
         error?.response?.data?.error?.message || "Failed to place order",
       );
     }
+  },
+  {
+    condition: (_, { getState }) => !getState().order?.placingOrder,
   },
 );
 
@@ -229,6 +246,7 @@ const upsertOrder = (list = [], order) => {
 const initialState = {
   items: [],
   adminMeta: null,
+  adminListRequestId: null,
   myItems: [],
   myMeta: null,
   currentOrder: null,
@@ -261,17 +279,20 @@ const orderSlice = createSlice({
   },
   extraReducers: (builder) => {
     builder
-      .addCase(fetchAdminOrders.pending, (state) => {
+      .addCase(fetchAdminOrders.pending, (state, action) => {
+        state.adminListRequestId = action.meta.requestId;
         state.loading = true;
         state.error = null;
       })
       .addCase(fetchAdminOrders.fulfilled, (state, action) => {
+        if (action.meta.requestId !== state.adminListRequestId) return;
         state.loading = false;
         state.items = action.payload.items;
         state.adminMeta = action.payload.meta;
         state.error = null;
       })
       .addCase(fetchAdminOrders.rejected, (state, action) => {
+        if (action.meta.requestId !== state.adminListRequestId) return;
         state.loading = false;
         state.error = action.payload || "Failed to load orders";
       })

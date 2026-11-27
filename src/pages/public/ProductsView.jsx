@@ -1,4 +1,4 @@
-import { useMemo, useState, useEffect } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import {
@@ -7,6 +7,8 @@ import {
   MagnifyingGlassIcon,
   Squares2X2Icon,
   TagIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
 } from "@heroicons/react/24/outline";
 import ProductGrid from "@/components/product/ProductGrid";
 import Pagination from "@/components/common/Pagination";
@@ -86,7 +88,27 @@ export default function ProductsView() {
   );
   const [page, setPage] = useState(Number(searchParams.get("page")) || 1);
   const [showFilters, setShowFilters] = useState(false);
+  const subcategoryTrackRef = useRef(null);
+  const [subcategoryCanScroll, setSubcategoryCanScroll] = useState({
+    left: false,
+    right: false,
+  });
   const debouncedSearch = useDebounce(search, 350);
+
+  useEffect(() => {
+    if (!showFilters) return undefined;
+
+    const previousOverflow = document.body.style.overflow;
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") setShowFilters(false);
+    };
+    document.body.style.overflow = "hidden";
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [showFilters]);
 
   useEffect(() => {
     setSearch(searchParams.get("search") || "");
@@ -158,7 +180,16 @@ export default function ProductsView() {
       size: sizeParam || undefined,
       sort: sort || undefined,
     }),
-    [page, debouncedSearch, category, subcategory, maxPrice, colorParam, sizeParam, sort],
+    [
+      page,
+      debouncedSearch,
+      category,
+      subcategory,
+      maxPrice,
+      colorParam,
+      sizeParam,
+      sort,
+    ],
   );
 
   useEffect(() => {
@@ -239,11 +270,66 @@ export default function ProductsView() {
     [categories, category],
   );
 
-  const selectedCategorySubcategories = Array.isArray(
-    selectedCategoryObj?.subcategories,
-  )
-    ? selectedCategoryObj.subcategories
-    : [];
+  const selectedCategorySubcategories = useMemo(
+    () =>
+      Array.isArray(selectedCategoryObj?.subcategories)
+        ? selectedCategoryObj.subcategories
+        : [],
+    [selectedCategoryObj],
+  );
+  const selectedSubcategoryObj = useMemo(
+    () =>
+      selectedCategorySubcategories.find(
+        (sub) => sub.id === subcategory || sub.slug === subcategory,
+      ) || null,
+    [selectedCategorySubcategories, subcategory],
+  );
+
+  const updateSubcategoryScroll = useCallback(() => {
+    const track = subcategoryTrackRef.current;
+    if (!track) return;
+    const maxScroll = track.scrollWidth - track.clientWidth;
+    const next = {
+      left: track.scrollLeft > 4,
+      right: maxScroll - track.scrollLeft > 4,
+    };
+    setSubcategoryCanScroll((current) =>
+      current.left === next.left && current.right === next.right
+        ? current
+        : next,
+    );
+  }, []);
+
+  const scrollSubcategories = (direction) => {
+    const track = subcategoryTrackRef.current;
+    if (!track) return;
+    track.scrollBy({
+      left: direction * track.clientWidth * 0.75,
+      behavior: "smooth",
+    });
+  };
+
+  useEffect(() => {
+    const track = subcategoryTrackRef.current;
+    if (!track) return undefined;
+    const frame = requestAnimationFrame(updateSubcategoryScroll);
+    const observer =
+      typeof ResizeObserver === "undefined"
+        ? null
+        : new ResizeObserver(updateSubcategoryScroll);
+    observer?.observe(track);
+    if (track.firstElementChild) observer?.observe(track.firstElementChild);
+    window.addEventListener("resize", updateSubcategoryScroll);
+    return () => {
+      cancelAnimationFrame(frame);
+      observer?.disconnect();
+      window.removeEventListener("resize", updateSubcategoryScroll);
+    };
+  }, [
+    selectedCategoryObj,
+    selectedCategorySubcategories,
+    updateSubcategoryScroll,
+  ]);
 
   useEffect(() => {
     if (!subcategory || !selectedCategoryObj) return;
@@ -377,102 +463,6 @@ export default function ProductsView() {
       </div>
 
       <div>
-        <h3 className="mb-3 text-sm font-semibold text-slate-800">
-          Subcategories
-        </h3>
-        {!selectedCategoryObj ? (
-          <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-500">
-            Select a main category to view subcategories.
-          </p>
-        ) : selectedCategorySubcategories.length === 0 ? (
-          <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-500">
-            No subcategories available for this main category.
-          </p>
-        ) : (
-          <div className="space-y-1">
-            <button
-              type="button"
-              onClick={() => updateParam("subcategory", "")}
-              className={classNames(
-                "flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm transition",
-                !subcategory
-                  ? "bg-primary-50 text-primary-700 font-medium"
-                  : "text-slate-600 hover:bg-slate-50",
-              )}
-            >
-              <span
-                className={classNames(
-                  "flex h-7 w-7 shrink-0 items-center justify-center rounded-md",
-                  !subcategory
-                    ? "bg-primary-100 text-primary-700"
-                    : "bg-slate-100 text-slate-500",
-                )}
-              >
-                <Squares2X2Icon className="h-4 w-4" />
-              </span>
-              <span className="min-w-0 flex-1 truncate text-left">
-                All subcategories
-              </span>
-              <span className="shrink-0 text-xs text-slate-400">
-                {selectedCategorySubcategories.reduce(
-                  (sum, subcat) => sum + (subcat._count?.products ?? 0),
-                  0,
-                )}
-              </span>
-            </button>
-            <div className="max-h-80 space-y-2 overflow-y-auto pr-1">
-              {selectedCategorySubcategories.map((subcat) => {
-                const subKey = subcat.slug || subcat.id;
-                const activeSub = subcategory === subKey;
-                const subImageUrl =
-                  resolveMediaUrl(subcat.image) ||
-                  resolveMediaUrl(selectedCategoryObj?.image);
-                const subCount = subcat._count?.products ?? 0;
-                return (
-                  <button
-                    key={subcat.id}
-                    type="button"
-                    onClick={() => updateParam("subcategory", subKey)}
-                    className={classNames(
-                      "flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm transition",
-                      activeSub
-                        ? "bg-primary-50 text-primary-700 font-medium"
-                        : "text-slate-600 hover:bg-slate-50",
-                    )}
-                  >
-                    <span
-                      className={classNames(
-                        "flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-md",
-                        activeSub
-                          ? "bg-primary-100 text-primary-700"
-                          : "bg-slate-100 text-slate-500",
-                      )}
-                    >
-                      {subImageUrl ? (
-                        <img
-                          src={subImageUrl}
-                          alt=""
-                          className="h-full w-full object-cover"
-                        />
-                      ) : (
-                        <TagIcon className="h-4 w-4" />
-                      )}
-                    </span>
-                    <span className="min-w-0 flex-1 truncate text-left">
-                      {subcat.title || subcat.name}
-                    </span>
-                    <span className="shrink-0 text-xs text-slate-400">
-                      {subCount}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
-      </div>
-
-      <div>
         <h3 className="mb-3 text-sm font-semibold text-slate-800">Colors</h3>
         <div className="space-y-2">
           {colors.map((color) => {
@@ -551,43 +541,10 @@ export default function ProductsView() {
   );
 
   return (
-    <div className="container-app py-8">
+    <div className="container-app py-5 sm:py-8">
       <Breadcrumb items={[{ label: "Products" }]} />
 
-      <div className="mt-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">
-            {selectedCategoryName}
-          </h1>
-          <p className="mt-1 text-sm text-slate-500">
-            {totalItems} product{totalItems !== 1 && "s"} found
-          </p>
-        </div>
-        <div className="flex items-center gap-3">
-          <Button
-            variant="outline"
-            leftIcon={FunnelIcon}
-            onClick={() => setShowFilters(true)}
-            className="lg:hidden"
-          >
-            Filters
-          </Button>
-          <div className="w-48">
-            <Select
-              value={sort}
-              onChange={(e) => updateParam("sort", e.target.value)}
-            >
-              {SORT_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </Select>
-          </div>
-        </div>
-      </div>
-
-      <div className="mt-6 grid gap-8 lg:grid-cols-[260px_1fr]">
+      <div className="mt-4 grid gap-6 lg:mt-6 lg:grid-cols-[260px_1fr] lg:gap-8">
         {/* Desktop filters */}
         <aside className="hidden lg:block">
           <div className="card min-h-112 p-5">{FilterPanel}</div>
@@ -599,14 +556,26 @@ export default function ProductsView() {
             <div
               className="fixed inset-0 z-40 bg-slate-900/40"
               onClick={() => setShowFilters(false)}
+              aria-hidden="true"
             />
-            <div className="animate-slide-in-left fixed top-0 left-0 z-50 h-full w-80 max-w-[85%] overflow-y-auto bg-white p-5 shadow-xl">
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="products-filter-title"
+              className="animate-slide-in-left fixed top-0 left-0 z-50 h-full w-80 max-w-[85%] overflow-y-auto bg-white p-5 shadow-xl"
+            >
               <div className="mb-4 flex items-center justify-between">
-                <h2 className="text-lg font-semibold">Filters</h2>
+                <h2
+                  id="products-filter-title"
+                  className="text-lg font-semibold"
+                >
+                  Filters
+                </h2>
                 <button
                   type="button"
                   onClick={() => setShowFilters(false)}
                   className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100"
+                  aria-label="Close filters"
                 >
                   <XMarkIcon className="h-5 w-5" />
                 </button>
@@ -617,6 +586,107 @@ export default function ProductsView() {
         )}
 
         <div className="min-w-0">
+          <div
+            className={classNames(
+              "mb-4 flex flex-col gap-3 sm:mb-6 sm:flex-row sm:items-center",
+              selectedCategorySubcategories.length > 0
+                ? "sm:justify-between"
+                : "sm:justify-end",
+            )}
+          >
+            {selectedCategorySubcategories.length > 0 && (
+              <section
+                className="relative min-w-0 flex-1"
+                aria-label="Subcategory filters"
+              >
+                <div
+                  ref={subcategoryTrackRef}
+                  role="group"
+                  aria-label="Subcategories"
+                  onScroll={updateSubcategoryScroll}
+                  className="no-scrollbar flex flex-nowrap gap-2 overflow-x-auto scroll-smooth py-1"
+                >
+                  <button
+                    type="button"
+                    aria-pressed={!subcategory}
+                    onClick={() => updateParam("subcategory", "")}
+                    className={classNames(
+                      "shrink-0 rounded-full border px-4 py-2 text-sm font-medium transition-colors",
+                      !subcategory
+                        ? "border-primary-600 bg-primary-600 text-white"
+                        : "hover:border-primary-300 hover:bg-primary-50 hover:text-primary-700 border-slate-200 bg-white text-slate-600",
+                    )}
+                  >
+                    All {getCategoryLabel(selectedCategoryObj)}
+                  </button>
+                  {selectedCategorySubcategories.map((subcat) => {
+                    const isSelected = selectedSubcategoryObj?.id === subcat.id;
+                    return (
+                      <button
+                        key={subcat.id}
+                        type="button"
+                        aria-pressed={isSelected}
+                        onClick={() =>
+                          updateParam("subcategory", subcat.slug || subcat.id)
+                        }
+                        className={classNames(
+                          "shrink-0 rounded-full border px-4 py-2 text-sm font-medium transition-colors",
+                          isSelected
+                            ? "border-primary-600 bg-primary-600 text-white"
+                            : "hover:border-primary-300 hover:bg-primary-50 hover:text-primary-700 border-slate-200 bg-white text-slate-600",
+                        )}
+                      >
+                        {subcat.title || subcat.name}
+                      </button>
+                    );
+                  })}
+                </div>
+                {subcategoryCanScroll.left && (
+                  <button
+                    type="button"
+                    aria-label="Scroll subcategories left"
+                    onClick={() => scrollSubcategories(-1)}
+                    className="hover:text-primary-600 absolute top-1/2 left-1 z-10 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 shadow-md transition"
+                  >
+                    <ChevronLeftIcon className="h-4 w-4" />
+                  </button>
+                )}
+                {subcategoryCanScroll.right && (
+                  <button
+                    type="button"
+                    aria-label="Scroll subcategories right"
+                    onClick={() => scrollSubcategories(1)}
+                    className="hover:text-primary-600 absolute top-1/2 right-1 z-10 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 shadow-md transition"
+                  >
+                    <ChevronRightIcon className="h-4 w-4" />
+                  </button>
+                )}
+              </section>
+            )}
+            <div className="flex shrink-0 items-center justify-end gap-3">
+              <div className="w-48">
+                <Select
+                  value={sort}
+                  onChange={(e) => updateParam("sort", e.target.value)}
+                >
+                  {SORT_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+              <Button
+                variant="outline"
+                leftIcon={FunnelIcon}
+                onClick={() => setShowFilters(true)}
+                className="lg:hidden"
+              >
+                Filters
+              </Button>
+            </div>
+          </div>
+
           {productsError ? (
             <ErrorState
               title="Could not load products"
@@ -654,6 +724,8 @@ export default function ProductsView() {
               products={products}
               loading={productsLoading}
               lockWhenInCart
+              columns="lg:grid-cols-3 xl:grid-cols-4"
+              useBdtSymbol
             />
           )}
           {totalPages > 1 && (

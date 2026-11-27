@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import toast from "react-hot-toast";
@@ -23,8 +23,9 @@ import EmptyState from "@/components/common/EmptyState";
 import Breadcrumb from "@/components/common/Breadcrumb";
 import {
   selectCartItems,
-  selectCartTotals,
   selectDeliveryRates,
+  selectSelectedCartItems,
+  selectSelectedCartTotals,
 } from "@/features/cart";
 import { placeOrder, saveGuestCancelCode } from "@/features/orders";
 import { selectCurrentUser } from "@/features/auth";
@@ -125,10 +126,12 @@ const DELIVERY_OPTIONS = [
 export default function CheckoutView() {
   const dispatch = useDispatch();
   const navigate = useNavigate();
-  const items = useSelector(selectCartItems);
-  const { subtotal } = useSelector(selectCartTotals);
+  const cartItems = useSelector(selectCartItems);
+  const items = useSelector(selectSelectedCartItems);
+  const { subtotal } = useSelector(selectSelectedCartTotals);
   const deliveryRates = useSelector(selectDeliveryRates);
   const user = useSelector(selectCurrentUser);
+  const submissionLock = useRef(false);
 
   const [form, setForm] = useState({
     fullName: user?.name || "",
@@ -204,10 +207,17 @@ export default function CheckoutView() {
           <div className="mt-8">
             <EmptyState
               title="Nothing to check out"
-              description="Your cart is empty. Add some products first."
+              description={
+                cartItems.length > 0
+                  ? "No products are selected. Return to your cart to choose items for checkout."
+                  : "Your cart is empty. Add some products first."
+              }
               action={
-                <Button as={Link} to="/products">
-                  Browse products
+                <Button
+                  as={Link}
+                  to={cartItems.length > 0 ? "/cart" : "/products"}
+                >
+                  {cartItems.length > 0 ? "Return to cart" : "Browse products"}
                 </Button>
               }
             />
@@ -254,12 +264,14 @@ export default function CheckoutView() {
 
   const handlePlaceOrder = async (e) => {
     e.preventDefault();
+    if (submissionLock.current) return;
     if (!validate()) {
       toast.error("Please complete the shipping information", {
         position: "bottom-right",
       });
       return;
     }
+    submissionLock.current = true;
     setLoading(true);
 
     try {
@@ -292,6 +304,7 @@ export default function CheckoutView() {
         position: "bottom-right",
       });
     } finally {
+      submissionLock.current = false;
       setLoading(false);
     }
   };
@@ -567,7 +580,10 @@ export default function CheckoutView() {
           <aside className="h-fit lg:sticky lg:top-32">
             <div className="card p-6">
               <h2 className="text-lg font-semibold text-slate-900">
-                Order Summary
+                Order Summary{" "}
+                <span className="text-sm font-normal text-slate-400">
+                  ({items.length} selected)
+                </span>
               </h2>
               <div className="mt-4 max-h-64 space-y-3 overflow-y-auto">
                 {items.map((item) => (

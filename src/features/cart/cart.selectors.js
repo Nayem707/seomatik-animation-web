@@ -9,8 +9,19 @@ import {
 } from "@/constants";
 
 export const selectCartItems = (state) => state.cart.items;
+export const selectCartSelectedItemIds = (state) =>
+  state.cart.selectedItemIds || [];
 export const selectCartPendingProductIds = (state) =>
   state.cart.pendingProductIds || [];
+
+export const selectSelectedCartItems = createSelector(
+  selectCartItems,
+  selectCartSelectedItemIds,
+  (items, selectedItemIds) => {
+    const selected = new Set(selectedItemIds);
+    return items.filter((item) => selected.has(item.itemKey));
+  },
+);
 
 export const selectCartCount = createSelector(selectCartItems, (items) =>
   items.reduce((sum, i) => sum + i.quantity, 0),
@@ -24,6 +35,14 @@ export const selectFreeShippingMin = (state) =>
 
 export const selectCartTotals = createSelector(
   selectCartItems,
+  selectShippingFlatRate,
+  selectFreeShippingMin,
+  (items, shippingFlatRate, freeShippingMin) =>
+    calcCartTotals(items, { shippingFlatRate, freeShippingMin }),
+);
+
+export const selectSelectedCartTotals = createSelector(
+  selectSelectedCartItems,
   selectShippingFlatRate,
   selectFreeShippingMin,
   (items, shippingFlatRate, freeShippingMin) =>

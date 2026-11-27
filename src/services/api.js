@@ -1,6 +1,10 @@
 import axiosInstance from "./axiosInstance";
 
 const getData = (response) => response?.data?.data ?? response?.data ?? [];
+const getDataAndMeta = (response) => ({
+  data: getData(response),
+  meta: response?.data?.meta || null,
+});
 const asArray = (value) => {
   if (Array.isArray(value)) return value;
   if (Array.isArray(value?.items)) return value.items;
@@ -241,7 +245,7 @@ export const api = {
 
   createProduct: async (payload) => {
     const response = await axiosInstance.post("/products", payload);
-    return getData(response);
+    return getDataAndMeta(response);
   },
 
   updateProduct: async (productId, payload) => {
@@ -249,12 +253,12 @@ export const api = {
       `/products/${productId}`,
       payload,
     );
-    return getData(response);
+    return getDataAndMeta(response);
   },
 
   deleteProduct: async (productId) => {
     const response = await axiosInstance.delete(`/products/${productId}`);
-    return getData(response);
+    return getDataAndMeta(response);
   },
 
   getPublicProductReviews: async (productId) => {

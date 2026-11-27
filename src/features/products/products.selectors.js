@@ -1,4 +1,19 @@
+import { getAdminProductsCacheKey } from "./products.slice";
+
+const EMPTY_ADMIN_PRODUCTS_CACHE_ENTRY = {
+  items: [],
+  meta: null,
+  status: "idle",
+  error: null,
+  fetchedAt: 0,
+};
+
 export const selectProducts = (state) => state.product.items;
+export const selectAdminProductsCacheEntry =
+  (params = {}) =>
+  (state) =>
+    state.product.adminListCache[getAdminProductsCacheKey(params)] ||
+    EMPTY_ADMIN_PRODUCTS_CACHE_ENTRY;
 export const selectProductById = (id) => (state) =>
   state.product.items.find((p) => p.id === id);
 export const selectProductListMeta = (state) => state.product.listMeta;

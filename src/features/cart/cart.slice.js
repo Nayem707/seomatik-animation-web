@@ -15,6 +15,7 @@ import {
 
 const emptyCart = {
   items: [],
+  selectedItemIds: [],
   subtotal: 0,
   totalItems: 0,
 };
@@ -25,9 +26,14 @@ const loadPersistedCart = () => {
     return { ...emptyCart };
   }
   const items = refreshLineTotals(normalisePersistedItems(saved.items));
+  const itemKeys = new Set(items.map((item) => item.itemKey));
+  const selectedItemIds = Array.isArray(saved.selectedItemIds)
+    ? [...new Set(saved.selectedItemIds.filter((key) => itemKeys.has(key)))]
+    : items.map((item) => item.itemKey);
   const totals = calcCartTotals(items);
   return {
     items,
+    selectedItemIds,
     subtotal: totals.subtotal,
     totalItems: items.reduce((sum, item) => sum + item.quantity, 0),
   };
@@ -36,13 +42,22 @@ const loadPersistedCart = () => {
 const persistCart = (state) => {
   saveState(CART_STORAGE_KEY, {
     items: state.items,
+    selectedItemIds: state.selectedItemIds,
     subtotal: state.subtotal,
     totalItems: state.totalItems,
   });
 };
 
+const reconcileSelectedItemIds = (state) => {
+  const itemKeys = new Set(state.items.map((item) => item.itemKey));
+  state.selectedItemIds = [
+    ...new Set(state.selectedItemIds.filter((key) => itemKeys.has(key))),
+  ];
+};
+
 const applyTotals = (state) => {
   state.items = refreshLineTotals(state.items);
+  reconcileSelectedItemIds(state);
   const totals = calcCartTotals(state.items);
   state.subtotal = totals.subtotal;
   state.totalItems = state.items.reduce((sum, item) => sum + item.quantity, 0);
@@ -55,6 +70,7 @@ const cartSlice = createSlice({
   name: "cart",
   initialState: {
     items: persisted.items,
+    selectedItemIds: persisted.selectedItemIds,
     subtotal: persisted.subtotal,
     totalItems: persisted.totalItems,
     pendingProductIds: [],
@@ -67,6 +83,7 @@ const cartSlice = createSlice({
     hydrateCart(state) {
       const next = loadPersistedCart();
       state.items = next.items;
+      state.selectedItemIds = next.selectedItemIds;
       state.subtotal = next.subtotal;
       state.totalItems = next.totalItems;
       state.loading = false;
@@ -99,6 +116,7 @@ const cartSlice = createSlice({
           existing.stock > 0 ? Math.min(nextQty, existing.stock) : nextQty;
       } else {
         state.items.unshift(draft);
+        state.selectedItemIds.push(draft.itemKey);
       }
 
       applyTotals(state);
@@ -108,7 +126,9 @@ const cartSlice = createSlice({
     setQuantity(state, action) {
       const selector = normaliseSelector(action.payload);
       const quantity = Math.max(1, Number(action.payload?.quantity) || 1);
-      const target = state.items.find((item) => matchesCartItem(item, selector));
+      const target = state.items.find((item) =>
+        matchesCartItem(item, selector),
+      );
       if (!target) return;
 
       target.quantity =
@@ -119,8 +139,12 @@ const cartSlice = createSlice({
 
     updateCartItemOptions(state, action) {
       const selector = normaliseSelector(action.payload);
-      const target = state.items.find((item) => matchesCartItem(item, selector));
+      const target = state.items.find((item) =>
+        matchesCartItem(item, selector),
+      );
       if (!target) return;
+      const previousItemKey = target.itemKey;
+      const wasSelected = state.selectedItemIds.includes(target.itemKey);
 
       const nextColor =
         action.payload.selectedColor !== undefined
@@ -180,7 +204,8 @@ const cartSlice = createSlice({
       }
 
       const duplicate = state.items.find(
-        (item) => item.itemKey === nextKey && item.cartItemId !== target.cartItemId,
+        (item) =>
+          item.itemKey === nextKey && item.cartItemId !== target.cartItemId,
       );
 
       if (duplicate) {
@@ -189,6 +214,9 @@ const cartSlice = createSlice({
           duplicate.stock > 0
             ? Math.min(mergedQty, duplicate.stock)
             : mergedQty;
+        if (wasSelected && !state.selectedItemIds.includes(duplicate.itemKey)) {
+          state.selectedItemIds.push(duplicate.itemKey);
+        }
         state.items = state.items.filter(
           (item) => item.cartItemId !== target.cartItemId,
         );
@@ -198,6 +226,11 @@ const cartSlice = createSlice({
         applyPackage(target);
         target.itemKey = nextKey;
         target.cartItemId = nextKey;
+        if (wasSelected) {
+          state.selectedItemIds = state.selectedItemIds.map((key) =>
+            key === previousItemKey ? nextKey : key,
+          );
+        }
       }
 
       applyTotals(state);
@@ -213,8 +246,40 @@ const cartSlice = createSlice({
       state.error = null;
     },
 
+    removeCartItemsByKeys(state, action) {
+      const itemKeys = new Set(
+        Array.isArray(action.payload) ? action.payload : [],
+      );
+      if (itemKeys.size === 0) return;
+
+      state.items = state.items.filter((item) => !itemKeys.has(item.itemKey));
+      applyTotals(state);
+      state.error = null;
+    },
+
+    toggleCartItemSelection(state, action) {
+      const itemKey = action.payload;
+      if (!state.items.some((item) => item.itemKey === itemKey)) return;
+
+      state.selectedItemIds = state.selectedItemIds.includes(itemKey)
+        ? state.selectedItemIds.filter((key) => key !== itemKey)
+        : [...state.selectedItemIds, itemKey];
+      persistCart(state);
+    },
+
+    selectAllCartItems(state) {
+      state.selectedItemIds = state.items.map((item) => item.itemKey);
+      persistCart(state);
+    },
+
+    clearCartSelection(state) {
+      state.selectedItemIds = [];
+      persistCart(state);
+    },
+
     clearCart(state) {
       state.items = [];
+      state.selectedItemIds = [];
       state.subtotal = 0;
       state.totalItems = 0;
       state.pendingProductIds = [];
@@ -226,6 +291,7 @@ const cartSlice = createSlice({
       // Local cart is guest-friendly — keep persisted items across logout.
       const next = loadPersistedCart();
       state.items = next.items;
+      state.selectedItemIds = next.selectedItemIds;
       state.subtotal = next.subtotal;
       state.totalItems = next.totalItems;
       state.pendingProductIds = [];
@@ -243,6 +309,10 @@ export const {
   setQuantity,
   updateCartItemOptions,
   removeFromCart,
+  removeCartItemsByKeys,
+  toggleCartItemSelection,
+  selectAllCartItems,
+  clearCartSelection,
   clearCart,
   resetCartState,
 } = cartSlice.actions;

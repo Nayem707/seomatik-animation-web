@@ -2,6 +2,7 @@ import { formatCurrency } from "@/utils/currency";
 
 export {
   formatCurrency,
+  formatCurrencyWithBdtSymbol,
   convertAmount,
   normalizeCurrency,
 } from "@/utils/currency";
