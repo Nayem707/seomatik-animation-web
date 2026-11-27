@@ -29,6 +29,7 @@ import {
   deleteProduct,
   fetchProducts,
   selectProducts,
+  selectProductListMeta,
   selectProductsError,
   selectProductsLoading,
   selectProductsMutationLoading,
@@ -47,6 +48,7 @@ const ADMIN_PRODUCT_LIMIT = 100;
 
 export default function AdminProductListView() {
   const products = useSelector(selectProducts);
+  const productsMeta = useSelector(selectProductListMeta);
   const productsLoading = useSelector(selectProductsLoading);
   const productsError = useSelector(selectProductsError);
   const mutationLoading = useSelector(selectProductsMutationLoading);
@@ -91,13 +93,13 @@ export default function AdminProductListView() {
     const outOfStock = products.filter((p) => p.stock === 0).length;
 
     return {
-      total: products.length,
+      total: productsMeta?.total ?? products.length,
       active,
       draft,
       archived,
       outOfStock,
     };
-  }, [products]);
+  }, [products, productsMeta]);
 
   useEffect(() => {
     dispatch(fetchProducts({ limit: ADMIN_PRODUCT_LIMIT }));
@@ -256,7 +258,7 @@ export default function AdminProductListView() {
     <div className="space-y-6">
       <AdminPageHeader
         title="Products"
-        subtitle={`${products.length} products in your catalog`}
+        subtitle={`${overview.total} products in your catalog`}
         actions={
           <Button
             leftIcon={PlusIcon}
