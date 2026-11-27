@@ -1,4 +1,4 @@
-import { useMemo, useState, useEffect } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import {
@@ -7,6 +7,8 @@ import {
   MagnifyingGlassIcon,
   Squares2X2Icon,
   TagIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
 } from "@heroicons/react/24/outline";
 import ProductGrid from "@/components/product/ProductGrid";
 import Pagination from "@/components/common/Pagination";
@@ -86,6 +88,11 @@ export default function ProductsView() {
   );
   const [page, setPage] = useState(Number(searchParams.get("page")) || 1);
   const [showFilters, setShowFilters] = useState(false);
+  const subcategoryTrackRef = useRef(null);
+  const [subcategoryCanScroll, setSubcategoryCanScroll] = useState({
+    left: false,
+    right: false,
+  });
   const debouncedSearch = useDebounce(search, 350);
 
   useEffect(() => {
@@ -262,6 +269,52 @@ export default function ProductsView() {
       ) || null,
     [selectedCategorySubcategories, subcategory],
   );
+
+  const updateSubcategoryScroll = useCallback(() => {
+    const track = subcategoryTrackRef.current;
+    if (!track) return;
+    const maxScroll = track.scrollWidth - track.clientWidth;
+    const next = {
+      left: track.scrollLeft > 4,
+      right: maxScroll - track.scrollLeft > 4,
+    };
+    setSubcategoryCanScroll((current) =>
+      current.left === next.left && current.right === next.right
+        ? current
+        : next,
+    );
+  }, []);
+
+  const scrollSubcategories = (direction) => {
+    const track = subcategoryTrackRef.current;
+    if (!track) return;
+    track.scrollBy({
+      left: direction * track.clientWidth * 0.75,
+      behavior: "smooth",
+    });
+  };
+
+  useEffect(() => {
+    const track = subcategoryTrackRef.current;
+    if (!track) return undefined;
+    const frame = requestAnimationFrame(updateSubcategoryScroll);
+    const observer =
+      typeof ResizeObserver === "undefined"
+        ? null
+        : new ResizeObserver(updateSubcategoryScroll);
+    observer?.observe(track);
+    if (track.firstElementChild) observer?.observe(track.firstElementChild);
+    window.addEventListener("resize", updateSubcategoryScroll);
+    return () => {
+      cancelAnimationFrame(frame);
+      observer?.disconnect();
+      window.removeEventListener("resize", updateSubcategoryScroll);
+    };
+  }, [
+    selectedCategoryObj,
+    selectedCategorySubcategories,
+    updateSubcategoryScroll,
+  ]);
 
   useEffect(() => {
     if (!subcategory || !selectedCategoryObj) return;
@@ -476,39 +529,9 @@ export default function ProductsView() {
     <div className="container-app py-8">
       <Breadcrumb items={[{ label: "Products" }]} />
 
-      <div className="mt-6 flex justify-end">
-        <div className="flex items-center gap-3">
-          <Button
-            variant="outline"
-            leftIcon={FunnelIcon}
-            onClick={() => setShowFilters(true)}
-            className="lg:hidden"
-          >
-            Filters
-          </Button>
-          <div className="w-48">
-            <Select
-              value={sort}
-              onChange={(e) => updateParam("sort", e.target.value)}
-            >
-              {SORT_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </Select>
-          </div>
-        </div>
-      </div>
-
       <div className="mt-6 grid gap-8 lg:grid-cols-[260px_1fr]">
         {/* Desktop filters */}
-        <aside
-          className={classNames(
-            "hidden lg:block",
-            selectedCategorySubcategories.length > 0 && "lg:mt-8",
-          )}
-        >
+        <aside className="hidden lg:block">
           <div className="card min-h-112 p-5">{FilterPanel}</div>
         </aside>
 
@@ -536,53 +559,106 @@ export default function ProductsView() {
         )}
 
         <div className="min-w-0">
-          {selectedCategorySubcategories.length > 0 && (
-            <section className="mb-6" aria-label="Subcategory filters">
-              <h2 className="mb-3 text-sm font-semibold text-slate-700">
-                Browse {getCategoryLabel(selectedCategoryObj)} by subcategory
-              </h2>
-              <div
-                role="group"
-                aria-label="Subcategories"
-                className="flex flex-nowrap gap-2 overflow-x-auto pb-2 sm:flex-wrap sm:overflow-visible"
+          <div
+            className={classNames(
+              "mb-6 flex flex-col gap-3 sm:flex-row sm:items-center",
+              selectedCategorySubcategories.length > 0
+                ? "sm:justify-between"
+                : "sm:justify-end",
+            )}
+          >
+            {selectedCategorySubcategories.length > 0 && (
+              <section
+                className="relative min-w-0 flex-1"
+                aria-label="Subcategory filters"
               >
-                <button
-                  type="button"
-                  aria-pressed={!subcategory}
-                  onClick={() => updateParam("subcategory", "")}
-                  className={classNames(
-                    "shrink-0 rounded-full border px-4 py-2 text-sm font-medium transition-colors",
-                    !subcategory
-                      ? "border-primary-600 bg-primary-600 text-white"
-                      : "hover:border-primary-300 hover:bg-primary-50 hover:text-primary-700 border-slate-200 bg-white text-slate-600",
-                  )}
+                <div
+                  ref={subcategoryTrackRef}
+                  role="group"
+                  aria-label="Subcategories"
+                  onScroll={updateSubcategoryScroll}
+                  className="no-scrollbar flex flex-nowrap gap-2 overflow-x-auto scroll-smooth py-1"
                 >
-                  All {getCategoryLabel(selectedCategoryObj)}
-                </button>
-                {selectedCategorySubcategories.map((subcat) => {
-                  const isSelected = selectedSubcategoryObj?.id === subcat.id;
-                  return (
-                    <button
-                      key={subcat.id}
-                      type="button"
-                      aria-pressed={isSelected}
-                      onClick={() =>
-                        updateParam("subcategory", subcat.slug || subcat.id)
-                      }
-                      className={classNames(
-                        "shrink-0 rounded-full border px-4 py-2 text-sm font-medium transition-colors",
-                        isSelected
-                          ? "border-primary-600 bg-primary-600 text-white"
-                          : "hover:border-primary-300 hover:bg-primary-50 hover:text-primary-700 border-slate-200 bg-white text-slate-600",
-                      )}
-                    >
-                      {subcat.title || subcat.name}
-                    </button>
-                  );
-                })}
+                  <button
+                    type="button"
+                    aria-pressed={!subcategory}
+                    onClick={() => updateParam("subcategory", "")}
+                    className={classNames(
+                      "shrink-0 rounded-full border px-4 py-2 text-sm font-medium transition-colors",
+                      !subcategory
+                        ? "border-primary-600 bg-primary-600 text-white"
+                        : "hover:border-primary-300 hover:bg-primary-50 hover:text-primary-700 border-slate-200 bg-white text-slate-600",
+                    )}
+                  >
+                    All {getCategoryLabel(selectedCategoryObj)}
+                  </button>
+                  {selectedCategorySubcategories.map((subcat) => {
+                    const isSelected = selectedSubcategoryObj?.id === subcat.id;
+                    return (
+                      <button
+                        key={subcat.id}
+                        type="button"
+                        aria-pressed={isSelected}
+                        onClick={() =>
+                          updateParam("subcategory", subcat.slug || subcat.id)
+                        }
+                        className={classNames(
+                          "shrink-0 rounded-full border px-4 py-2 text-sm font-medium transition-colors",
+                          isSelected
+                            ? "border-primary-600 bg-primary-600 text-white"
+                            : "hover:border-primary-300 hover:bg-primary-50 hover:text-primary-700 border-slate-200 bg-white text-slate-600",
+                        )}
+                      >
+                        {subcat.title || subcat.name}
+                      </button>
+                    );
+                  })}
+                </div>
+                {subcategoryCanScroll.left && (
+                  <button
+                    type="button"
+                    aria-label="Scroll subcategories left"
+                    onClick={() => scrollSubcategories(-1)}
+                    className="hover:text-primary-600 absolute top-1/2 left-1 z-10 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 shadow-md transition"
+                  >
+                    <ChevronLeftIcon className="h-4 w-4" />
+                  </button>
+                )}
+                {subcategoryCanScroll.right && (
+                  <button
+                    type="button"
+                    aria-label="Scroll subcategories right"
+                    onClick={() => scrollSubcategories(1)}
+                    className="hover:text-primary-600 absolute top-1/2 right-1 z-10 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 shadow-md transition"
+                  >
+                    <ChevronRightIcon className="h-4 w-4" />
+                  </button>
+                )}
+              </section>
+            )}
+            <div className="flex shrink-0 items-center justify-end gap-3">
+              <Button
+                variant="outline"
+                leftIcon={FunnelIcon}
+                onClick={() => setShowFilters(true)}
+                className="lg:hidden"
+              >
+                Filters
+              </Button>
+              <div className="w-48">
+                <Select
+                  value={sort}
+                  onChange={(e) => updateParam("sort", e.target.value)}
+                >
+                  {SORT_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </Select>
               </div>
-            </section>
-          )}
+            </div>
+          </div>
 
           {productsError ? (
             <ErrorState
