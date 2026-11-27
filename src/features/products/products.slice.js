@@ -4,18 +4,47 @@ import { api } from "@/services/api";
 const getErrorMessage = (error, fallback) =>
   error?.response?.data?.error?.message || fallback;
 
+export const ADMIN_PRODUCTS_CACHE_TTL_MS = 60_000;
+
+export const getAdminProductsCacheKey = (params = {}) =>
+  JSON.stringify(
+    Object.entries(params)
+      .filter(
+        ([, value]) => value !== undefined && value !== null && value !== "",
+      )
+      .sort(([left], [right]) => left.localeCompare(right)),
+  );
+
+const requestProductList = async (params, rejectWithValue) => {
+  try {
+    const response = await api.getProducts(params);
+    return {
+      items: response?.data || [],
+      meta: response?.meta || null,
+    };
+  } catch (error) {
+    return rejectWithValue(getErrorMessage(error, "Failed to load products"));
+  }
+};
+
 export const fetchProducts = createAsyncThunk(
   "product/fetchProducts",
-  async (params = {}, { rejectWithValue }) => {
-    try {
-      const response = await api.getProducts(params);
-      return {
-        items: response?.data || [],
-        meta: response?.meta || null,
-      };
-    } catch (error) {
-      return rejectWithValue(getErrorMessage(error, "Failed to load products"));
-    }
+  async (params = {}, { rejectWithValue }) =>
+    requestProductList(params, rejectWithValue),
+);
+
+export const fetchAdminProducts = createAsyncThunk(
+  "product/fetchAdminProducts",
+  async ({ params = {} } = {}, { rejectWithValue }) =>
+    requestProductList(params, rejectWithValue),
+  {
+    condition: ({ params = {}, force = false } = {}, { getState }) => {
+      const key = getAdminProductsCacheKey(params);
+      const entry = getState().product.adminListCache[key];
+      if (entry?.status === "pending") return false;
+      if (force || entry?.status !== "fulfilled") return true;
+      return Date.now() - entry.fetchedAt >= ADMIN_PRODUCTS_CACHE_TTL_MS;
+    },
   },
 );
 
@@ -134,9 +163,19 @@ const bumpMetaTotal = (meta, delta) => {
 const setMetaStats = (meta, stats) =>
   stats ? { ...(meta || {}), stats } : meta;
 
+const invalidateAdminProductLists = (state) => {
+  Object.values(state.adminListCache).forEach((entry) => {
+    entry.status = "stale";
+    entry.fetchedAt = 0;
+    entry.requestId = null;
+    entry.error = null;
+  });
+};
+
 const initialState = {
   items: [],
   listMeta: null,
+  adminListCache: {},
   featuredItems: [],
   popularItems: [],
   newArrivalItems: [],
@@ -185,6 +224,51 @@ const productSlice = createSlice({
         state.loading = false;
         state.error = action.payload || "Failed to load products";
       })
+      .addCase(fetchAdminProducts.pending, (state, action) => {
+        const key = getAdminProductsCacheKey(action.meta.arg?.params);
+        const now = Date.now();
+        Object.entries(state.adminListCache).forEach(([cachedKey, entry]) => {
+          if (
+            cachedKey !== key &&
+            entry.status !== "pending" &&
+            (entry.status !== "fulfilled" ||
+              now - entry.fetchedAt >= ADMIN_PRODUCTS_CACHE_TTL_MS)
+          ) {
+            delete state.adminListCache[cachedKey];
+          }
+        });
+        state.adminListCache[key] ??= {
+          items: [],
+          meta: null,
+          status: "idle",
+          error: null,
+          fetchedAt: 0,
+          requestId: null,
+        };
+        const entry = state.adminListCache[key];
+        entry.status = "pending";
+        entry.error = null;
+        entry.requestId = action.meta.requestId;
+      })
+      .addCase(fetchAdminProducts.fulfilled, (state, action) => {
+        const key = getAdminProductsCacheKey(action.meta.arg?.params);
+        const entry = state.adminListCache[key];
+        if (!entry || entry.requestId !== action.meta.requestId) return;
+        entry.items = action.payload.items;
+        entry.meta = action.payload.meta;
+        entry.status = "fulfilled";
+        entry.error = null;
+        entry.fetchedAt = Date.now();
+        entry.requestId = null;
+      })
+      .addCase(fetchAdminProducts.rejected, (state, action) => {
+        const key = getAdminProductsCacheKey(action.meta.arg?.params);
+        const entry = state.adminListCache[key];
+        if (!entry || entry.requestId !== action.meta.requestId) return;
+        entry.status = "rejected";
+        entry.error = action.payload || "Failed to load products";
+        entry.requestId = null;
+      })
       .addCase(fetchFeaturedProducts.fulfilled, (state, action) => {
         state.featuredItems = action.payload || [];
       })
@@ -229,6 +313,7 @@ const productSlice = createSlice({
       .addCase(createProduct.fulfilled, (state, action) => {
         state.mutationLoading = false;
         state.listRequestId = null;
+        invalidateAdminProductLists(state);
         upsertItem(state.items, action.payload.product);
         state.listMeta = bumpMetaTotal(state.listMeta, 1);
         state.listMeta = setMetaStats(state.listMeta, action.payload.stats);
@@ -244,6 +329,7 @@ const productSlice = createSlice({
       .addCase(updateProduct.fulfilled, (state, action) => {
         state.mutationLoading = false;
         state.listRequestId = null;
+        invalidateAdminProductLists(state);
         const product = action.payload.product;
         const index = state.items.findIndex((p) => p.id === product.id);
         if (index !== -1) {
@@ -265,6 +351,7 @@ const productSlice = createSlice({
       .addCase(deleteProduct.fulfilled, (state, action) => {
         state.mutationLoading = false;
         state.listRequestId = null;
+        invalidateAdminProductLists(state);
         state.items = state.items.filter((p) => p.id !== action.payload.id);
         state.listMeta = bumpMetaTotal(state.listMeta, -1);
         state.listMeta = setMetaStats(state.listMeta, action.payload.stats);

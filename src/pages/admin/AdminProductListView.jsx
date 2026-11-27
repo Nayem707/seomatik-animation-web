@@ -27,12 +27,10 @@ import ErrorState from "@/components/common/ErrorState";
 import LoadingSpinner from "@/components/common/LoadingSpinner";
 import AdminPageHeader from "@/components/admin/AdminPageHeader";
 import {
+  ADMIN_PRODUCTS_CACHE_TTL_MS,
   deleteProduct,
-  fetchProducts,
-  selectProducts,
-  selectProductListMeta,
-  selectProductsError,
-  selectProductsLoading,
+  fetchAdminProducts,
+  selectAdminProductsCacheEntry,
   selectProductsMutationLoading,
 } from "@/features/products";
 import { fetchCategories, selectCategories } from "@/features/categories";
@@ -87,14 +85,10 @@ function loadProductListState() {
 }
 
 export default function AdminProductListView() {
-  const products = useSelector(selectProducts);
-  const productsMeta = useSelector(selectProductListMeta);
-  const productsLoading = useSelector(selectProductsLoading);
-  const productsError = useSelector(selectProductsError);
-  const mutationLoading = useSelector(selectProductsMutationLoading);
-  const categories = useSelector(selectCategories);
   const dispatch = useDispatch();
   const navigate = useNavigate();
+  const categories = useSelector(selectCategories);
+  const mutationLoading = useSelector(selectProductsMutationLoading);
 
   const [tableState, setTableState] = useState(loadProductListState);
   const [categoriesLoaded, setCategoriesLoaded] = useState(false);
@@ -117,6 +111,12 @@ export default function AdminProductListView() {
     }),
     [page, limit, search, category, status, sort],
   );
+  const productsCache = useSelector(selectAdminProductsCacheEntry(listParams));
+  const products = productsCache.items;
+  const productsMeta = productsCache.meta;
+  const productsLoading =
+    productsCache.status === "pending" || productsCache.status === "stale";
+  const productsError = productsCache.error;
   const totalPages = Math.max(1, productsMeta?.totalPages ?? 1);
 
   const overview = productsMeta?.stats ?? {
@@ -154,7 +154,7 @@ export default function AdminProductListView() {
   useEffect(() => {
     if (!searchIsSettled) return undefined;
     let active = true;
-    dispatch(fetchProducts(listParams)).then((action) => {
+    dispatch(fetchAdminProducts({ params: listParams })).then((action) => {
       if (!active || action.meta.requestStatus !== "fulfilled") return;
       const fetchedTotalPages = Math.max(
         1,
@@ -168,6 +168,21 @@ export default function AdminProductListView() {
       active = false;
     };
   }, [dispatch, listParams, page, refreshVersion, searchIsSettled]);
+
+  useEffect(() => {
+    if (productsCache.status !== "fulfilled") return undefined;
+    const remaining =
+      ADMIN_PRODUCTS_CACHE_TTL_MS - (Date.now() - productsCache.fetchedAt);
+    if (remaining <= 0) {
+      dispatch(fetchAdminProducts({ params: listParams }));
+      return undefined;
+    }
+    const timeout = setTimeout(
+      () => dispatch(fetchAdminProducts({ params: listParams })),
+      remaining,
+    );
+    return () => clearTimeout(timeout);
+  }, [dispatch, listParams, productsCache.fetchedAt, productsCache.status]);
 
   useEffect(() => {
     dispatch(fetchCategories({ all: true })).then((action) => {
@@ -480,7 +495,9 @@ export default function AdminProductListView() {
         <ErrorState
           title="Could not load products"
           description={productsError}
-          onRetry={() => dispatch(fetchProducts(listParams))}
+          onRetry={() =>
+            dispatch(fetchAdminProducts({ params: listParams, force: true }))
+          }
         />
       ) : (
         <>
