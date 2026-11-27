@@ -1,13 +1,13 @@
 import ProductCard from "@/components/product/ProductCard";
 import Skeleton from "@/components/common/Skeleton";
 import EmptyState from "@/components/common/EmptyState";
-import { range } from "@/utils";
+import { classNames, range } from "@/utils";
 
 function ProductCardSkeleton() {
   return (
     <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
       <Skeleton className="aspect-square w-full" rounded="rounded-none" />
-      <div className="space-y-2 p-4">
+      <div className="space-y-2 p-3 sm:p-4">
         <Skeleton className="h-3 w-1/3" />
         <Skeleton className="h-4 w-4/5" />
         <Skeleton className="h-3 w-1/2" />
@@ -22,10 +22,16 @@ export default function ProductGrid({
   loading = false,
   skeletonCount = 8,
   lockWhenInCart = false,
+  columns = "lg:grid-cols-4",
 }) {
   if (loading) {
     return (
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+      <div
+        className={classNames(
+          "grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-4",
+          columns,
+        )}
+      >
         {range(skeletonCount).map((i) => (
           <ProductCardSkeleton key={i} />
         ))}
@@ -43,7 +49,12 @@ export default function ProductGrid({
   }
 
   return (
-    <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+    <div
+      className={classNames(
+        "grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-4",
+        columns,
+      )}
+    >
       {products.map((product) => (
         <ProductCard
           key={product.id}

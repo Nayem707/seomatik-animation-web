@@ -96,6 +96,21 @@ export default function ProductsView() {
   const debouncedSearch = useDebounce(search, 350);
 
   useEffect(() => {
+    if (!showFilters) return undefined;
+
+    const previousOverflow = document.body.style.overflow;
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") setShowFilters(false);
+    };
+    document.body.style.overflow = "hidden";
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [showFilters]);
+
+  useEffect(() => {
     setSearch(searchParams.get("search") || "");
     setCategory(searchParams.get("category") || "");
     setSubcategory(searchParams.get("subcategory") || "");
@@ -526,10 +541,10 @@ export default function ProductsView() {
   );
 
   return (
-    <div className="container-app py-8">
+    <div className="container-app py-5 sm:py-8">
       <Breadcrumb items={[{ label: "Products" }]} />
 
-      <div className="mt-6 grid gap-8 lg:grid-cols-[260px_1fr]">
+      <div className="mt-4 grid gap-6 lg:mt-6 lg:grid-cols-[260px_1fr] lg:gap-8">
         {/* Desktop filters */}
         <aside className="hidden lg:block">
           <div className="card min-h-112 p-5">{FilterPanel}</div>
@@ -541,14 +556,26 @@ export default function ProductsView() {
             <div
               className="fixed inset-0 z-40 bg-slate-900/40"
               onClick={() => setShowFilters(false)}
+              aria-hidden="true"
             />
-            <div className="animate-slide-in-left fixed top-0 left-0 z-50 h-full w-80 max-w-[85%] overflow-y-auto bg-white p-5 shadow-xl">
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="products-filter-title"
+              className="animate-slide-in-left fixed top-0 left-0 z-50 h-full w-80 max-w-[85%] overflow-y-auto bg-white p-5 shadow-xl"
+            >
               <div className="mb-4 flex items-center justify-between">
-                <h2 className="text-lg font-semibold">Filters</h2>
+                <h2
+                  id="products-filter-title"
+                  className="text-lg font-semibold"
+                >
+                  Filters
+                </h2>
                 <button
                   type="button"
                   onClick={() => setShowFilters(false)}
                   className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100"
+                  aria-label="Close filters"
                 >
                   <XMarkIcon className="h-5 w-5" />
                 </button>
@@ -561,7 +588,7 @@ export default function ProductsView() {
         <div className="min-w-0">
           <div
             className={classNames(
-              "mb-6 flex flex-col gap-3 sm:flex-row sm:items-center",
+              "mb-4 flex flex-col gap-3 sm:mb-6 sm:flex-row sm:items-center",
               selectedCategorySubcategories.length > 0
                 ? "sm:justify-between"
                 : "sm:justify-end",
@@ -637,14 +664,6 @@ export default function ProductsView() {
               </section>
             )}
             <div className="flex shrink-0 items-center justify-end gap-3">
-              <Button
-                variant="outline"
-                leftIcon={FunnelIcon}
-                onClick={() => setShowFilters(true)}
-                className="lg:hidden"
-              >
-                Filters
-              </Button>
               <div className="w-48">
                 <Select
                   value={sort}
@@ -657,6 +676,14 @@ export default function ProductsView() {
                   ))}
                 </Select>
               </div>
+              <Button
+                variant="outline"
+                leftIcon={FunnelIcon}
+                onClick={() => setShowFilters(true)}
+                className="lg:hidden"
+              >
+                Filters
+              </Button>
             </div>
           </div>
 
@@ -697,6 +724,7 @@ export default function ProductsView() {
               products={products}
               loading={productsLoading}
               lockWhenInCart
+              columns="lg:grid-cols-3 xl:grid-cols-4"
             />
           )}
           {totalPages > 1 && (

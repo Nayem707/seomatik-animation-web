@@ -10,6 +10,7 @@ export default function PriceDisplay({
   amountClassName = "text-slate-900",
   hideDecimals = false,
   baseCurrency = "BDT",
+  compactOnMobile = false,
 }) {
   const currency = useSelector(selectCurrency);
   const bdtPerUsd = useSelector(selectBdtPerUsd);
@@ -36,11 +37,23 @@ export default function PriceDisplay({
   };
   return (
     <div className={classNames("flex items-baseline gap-1", className)}>
-      <span className={classNames("font-bold", amountClassName, sizes[size])}>
+      <span
+        className={classNames(
+          "font-bold",
+          amountClassName,
+          sizes[size],
+          compactOnMobile && "max-[375px]:text-sm",
+        )}
+      >
         {displayedFinal}
       </span>
       {hasDiscount && (
-        <span className="text-xs font-medium text-slate-400 line-through">
+        <span
+          className={classNames(
+            "text-xs font-medium text-slate-400 line-through",
+            compactOnMobile && "max-[375px]:text-[10px]",
+          )}
+        >
           {displayedOriginal}
         </span>
       )}

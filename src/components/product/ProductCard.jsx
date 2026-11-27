@@ -101,8 +101,8 @@ export default function ProductCard({ product, lockWhenInCart = false }) {
           )}
         </div>
 
-        <div className="flex flex-1 flex-col p-4">
-          <span className="text-primary-600 text-xs font-medium">
+        <div className="flex flex-1 flex-col p-3 sm:p-4">
+          <span className="text-primary-600 truncate text-xs font-medium">
             {product.categoryTitle || product.category}
           </span>
           <Link to={`/products/${product.id}`} className="mt-1">
@@ -111,20 +111,26 @@ export default function ProductCard({ product, lockWhenInCart = false }) {
             </h3>
           </Link>
           <div className="mt-2">
-            <Rating value={product.rating} reviews={product.reviews} />
+            <Rating
+              value={product.rating}
+              reviews={product.reviews}
+              compactOnMobile
+            />
           </div>
-          <div className="mt-3 flex items-end justify-between gap-2">
+          <div className="mt-3 flex flex-col items-stretch gap-2 lg:flex-row lg:flex-wrap lg:items-end lg:gap-x-2 lg:gap-y-2">
             <PriceDisplay
               price={product.price}
               discount={product.discount}
               baseCurrency={product.baseCurrency || "BDT"}
               hideDecimals
+              className="min-w-0 flex-wrap lg:flex-nowrap"
+              compactOnMobile
             />
             {lockWhenInCart && cartLocked && !outOfStock ? (
               <button
                 type="button"
                 disabled
-                className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg bg-emerald-50 px-2.5 text-xs font-medium text-emerald-700 ring-1 ring-emerald-200/80"
+                className="ml-auto inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg bg-emerald-50 px-2.5 text-xs font-medium text-emerald-700 ring-1 ring-emerald-200/80"
                 aria-label="Added to cart"
                 title="Added to cart"
               >
@@ -136,7 +142,7 @@ export default function ProductCard({ product, lockWhenInCart = false }) {
                 type="button"
                 onClick={handleAddToCart}
                 disabled={outOfStock || cartLocked}
-                className="bg-primary-600 hover:bg-primary-700 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-white transition disabled:cursor-not-allowed disabled:opacity-40"
+                className="bg-primary-600 hover:bg-primary-700 ml-auto flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-white transition disabled:cursor-not-allowed disabled:opacity-40"
                 aria-label="Add to cart"
               >
                 <ShoppingBagIcon className="h-4.5 w-4.5" />

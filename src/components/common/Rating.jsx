@@ -6,8 +6,12 @@ export default function Rating({
   reviews,
   size = "sm",
   showValue = true,
+  compactOnMobile = false,
 }) {
-  const dims = { sm: "h-4 w-4", md: "h-5 w-5" };
+  const dims = {
+    sm: compactOnMobile ? "h-4 w-4 max-[375px]:h-3 max-[375px]:w-3" : "h-4 w-4",
+    md: compactOnMobile ? "h-5 w-5 max-[375px]:h-4 max-[375px]:w-4" : "h-5 w-5",
+  };
   return (
     <div className="flex items-center gap-1.5">
       <div className="flex items-center">
@@ -22,7 +26,12 @@ export default function Rating({
         ))}
       </div>
       {showValue && (
-        <span className="text-xs font-medium text-slate-600">
+        <span
+          className={classNames(
+            "text-xs font-medium text-slate-600",
+            compactOnMobile && "max-[375px]:text-[10px]",
+          )}
+        >
           {value.toFixed(1)}
           {reviews != null && (
             <span className="ml-1 text-slate-400">({reviews})</span>
