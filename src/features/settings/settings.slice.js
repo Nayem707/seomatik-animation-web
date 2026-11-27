@@ -45,6 +45,18 @@ const mergeSettings = (current, incoming = {}) => ({
   },
 });
 
+export const SETTINGS_CACHE_TTL_MS = 60_000;
+
+const applySettingsUpdate = (state, incoming) => {
+  state.saving = false;
+  state.loading = false;
+  state.fetchRequestId = null;
+  state.fetchError = null;
+  state.hydrated = true;
+  state.fetchedAt = Date.now();
+  state.data = mergeSettings(state.data, incoming);
+};
+
 const cachedCurrency =
   typeof localStorage !== "undefined"
     ? localStorage.getItem(SETTINGS_CACHE_KEY)
@@ -69,6 +81,16 @@ export const fetchSettings = createAsyncThunk(
         error?.response?.data?.error?.message || "Failed to load settings",
       );
     }
+  },
+  {
+    condition: (_, { getState }) => {
+      const settings = getState().settings;
+      if (settings.loading) return false;
+      return (
+        !settings.fetchedAt ||
+        Date.now() - settings.fetchedAt >= SETTINGS_CACHE_TTL_MS
+      );
+    },
   },
 );
 
@@ -134,33 +156,44 @@ const settingsSlice = createSlice({
     loading: false,
     saving: false,
     error: null,
+    fetchError: null,
+    fetchRequestId: null,
+    fetchedAt: 0,
     hydrated: false,
   },
   reducers: {},
   extraReducers: (builder) => {
     builder
-      .addCase(fetchSettings.pending, (state) => {
+      .addCase(fetchSettings.pending, (state, action) => {
         state.loading = true;
         state.error = null;
+        state.fetchError = null;
+        state.fetchRequestId = action.meta.requestId;
       })
       .addCase(fetchSettings.fulfilled, (state, action) => {
+        if (action.meta.requestId !== state.fetchRequestId) return;
         state.loading = false;
+        state.fetchRequestId = null;
         state.hydrated = true;
+        state.fetchedAt = Date.now();
+        state.fetchError = null;
         state.data = mergeSettings(defaultSettings, action.payload);
         applySettingsSideEffects(state.data);
       })
       .addCase(fetchSettings.rejected, (state, action) => {
+        if (action.meta.requestId !== state.fetchRequestId) return;
         state.loading = false;
+        state.fetchRequestId = null;
         state.hydrated = true;
-        state.error = action.payload || "Failed to load settings";
+        state.fetchError = action.payload || "Failed to load settings";
+        state.error = state.fetchError;
       })
       .addCase(saveStoreSettings.pending, (state) => {
         state.saving = true;
         state.error = null;
       })
       .addCase(saveStoreSettings.fulfilled, (state, action) => {
-        state.saving = false;
-        state.data = mergeSettings(state.data, action.payload);
+        applySettingsUpdate(state, action.payload);
         applySettingsSideEffects(state.data);
       })
       .addCase(saveStoreSettings.rejected, (state, action) => {
@@ -172,8 +205,7 @@ const settingsSlice = createSlice({
         state.error = null;
       })
       .addCase(saveShippingSettings.fulfilled, (state, action) => {
-        state.saving = false;
-        state.data = mergeSettings(state.data, action.payload);
+        applySettingsUpdate(state, action.payload);
       })
       .addCase(saveShippingSettings.rejected, (state, action) => {
         state.saving = false;

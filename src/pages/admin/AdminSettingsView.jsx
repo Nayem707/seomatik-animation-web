@@ -4,15 +4,19 @@ import toast from "react-hot-toast";
 import Input from "@/components/common/Input";
 import Select from "@/components/common/Select";
 import Button from "@/components/common/Button";
+import ErrorState from "@/components/common/ErrorState";
 import AdminPageHeader from "@/components/admin/AdminPageHeader";
 import BrandLogoFields, {
   isValidLogoUrl,
 } from "@/components/admin/BrandLogoFields";
 import {
+  SETTINGS_CACHE_TTL_MS,
   fetchSettings,
   saveShippingSettings,
   saveStoreSettings,
   selectSettings,
+  selectSettingsFetchError,
+  selectSettingsFetchedAt,
   selectSettingsLoading,
   selectSettingsSaving,
 } from "@/features/settings";
@@ -51,7 +55,7 @@ function SectionCard({ id, icon, title, description, children, footer }) {
 function SideNav({ sections, activeId }) {
   return (
     <nav className="sticky top-6 hidden w-56 shrink-0 lg:block">
-      <p className="mb-2 px-3 text-xs font-semibold uppercase tracking-wider text-slate-400">
+      <p className="mb-2 px-3 text-xs font-semibold tracking-wider text-slate-400 uppercase">
         On this page
       </p>
       <ul className="space-y-1">
@@ -83,24 +87,52 @@ function FieldNote({ children }) {
 
 const ICONS = {
   brand: (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+    <svg
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+    >
       <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
       <path d="M9 22V12h6v10" />
     </svg>
   ),
   details: (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+    <svg
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+    >
       <circle cx="12" cy="12" r="10" />
       <path d="M12 16v-4M12 8h.01" />
     </svg>
   ),
   currency: (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+    <svg
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+    >
       <path d="M12 1v22M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
     </svg>
   ),
   shipping: (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+    <svg
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+    >
       <rect x="1" y="3" width="15" height="13" />
       <path d="M16 8h4l3 3v5h-7V8z" />
       <circle cx="5.5" cy="18.5" r="2.5" />
@@ -114,6 +146,9 @@ export default function AdminSettingsView() {
   const settings = useSelector(selectSettings);
   const loading = useSelector(selectSettingsLoading);
   const saving = useSelector(selectSettingsSaving);
+  const fetchError = useSelector(selectSettingsFetchError);
+  const settingsFetchedAt = useSelector(selectSettingsFetchedAt);
+  const isLoading = loading || (!settingsFetchedAt && !fetchError);
 
   const [store, setStore] = useState({
     storeName: "Shoply",
@@ -134,6 +169,17 @@ export default function AdminSettingsView() {
   useEffect(() => {
     dispatch(fetchSettings());
   }, [dispatch]);
+
+  useEffect(() => {
+    if (!settingsFetchedAt) return undefined;
+    const remaining = SETTINGS_CACHE_TTL_MS - (Date.now() - settingsFetchedAt);
+    if (remaining <= 0) {
+      dispatch(fetchSettings());
+      return undefined;
+    }
+    const timeout = setTimeout(() => dispatch(fetchSettings()), remaining);
+    return () => clearTimeout(timeout);
+  }, [dispatch, settingsFetchedAt]);
 
   useEffect(() => {
     if (!settings) return;
@@ -245,7 +291,23 @@ export default function AdminSettingsView() {
     { id: "shipping", label: "Shipping", icon: ICONS.shipping },
   ];
 
-  const disabled = loading || saving;
+  const disabled = isLoading || saving;
+
+  if (fetchError && !isLoading) {
+    return (
+      <div className="space-y-6">
+        <AdminPageHeader
+          title="Settings"
+          subtitle="Manage your store configuration, currency, and shipping."
+        />
+        <ErrorState
+          title="Could not load settings"
+          description={fetchError}
+          onRetry={() => dispatch(fetchSettings())}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -265,7 +327,7 @@ export default function AdminSettingsView() {
             title="Brand & logo"
             description="Controls the logo and name in the storefront header, footer, and admin sidebar."
           >
-            {loading ? (
+            {isLoading ? (
               <SettingsSkeleton rows={2} />
             ) : (
               <BrandLogoFields
@@ -297,7 +359,7 @@ export default function AdminSettingsView() {
                 </Button>
               }
             >
-              {loading ? (
+              {isLoading ? (
                 <SettingsSkeleton rows={4} />
               ) : (
                 <div className="grid gap-5 sm:grid-cols-2">
@@ -348,7 +410,7 @@ export default function AdminSettingsView() {
                 </Button>
               }
             >
-              {loading ? (
+              {isLoading ? (
                 <SettingsSkeleton rows={2} />
               ) : (
                 <div className="grid gap-5 sm:grid-cols-2">
@@ -384,8 +446,8 @@ export default function AdminSettingsView() {
                   </div>
 
                   {/* Live preview callout */}
-                  <div className="sm:col-span-2 rounded-xl border border-indigo-100 bg-indigo-50/60 p-4">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-indigo-700">
+                  <div className="rounded-xl border border-indigo-100 bg-indigo-50/60 p-4 sm:col-span-2">
+                    <p className="text-xs font-semibold tracking-wide text-indigo-700 uppercase">
                       Conversion preview
                     </p>
                     <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-slate-700">
@@ -405,7 +467,13 @@ export default function AdminSettingsView() {
                         })}
                       </span>
                       <span className="text-slate-400">
-                        at {formatCurrency(rate, { currency: "BDT", from: "BDT", convert: false })} / $1
+                        at{" "}
+                        {formatCurrency(rate, {
+                          currency: "BDT",
+                          from: "BDT",
+                          convert: false,
+                        })}{" "}
+                        / $1
                       </span>
                     </div>
                   </div>
@@ -427,7 +495,7 @@ export default function AdminSettingsView() {
                 </Button>
               }
             >
-              {loading ? (
+              {isLoading ? (
                 <SettingsSkeleton rows={2} />
               ) : (
                 <div className="grid gap-5 sm:grid-cols-2">
@@ -457,9 +525,7 @@ export default function AdminSettingsView() {
                       disabled={disabled}
                       required
                     />
-                    <FieldNote>
-                      Applied to all other delivery areas.
-                    </FieldNote>
+                    <FieldNote>Applied to all other delivery areas.</FieldNote>
                   </div>
                 </div>
               )}

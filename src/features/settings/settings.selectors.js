@@ -8,3 +8,7 @@ export const selectBdtPerUsd = (state) =>
 export const selectSettingsLoading = (state) =>
   Boolean(state.settings?.loading);
 export const selectSettingsSaving = (state) => Boolean(state.settings?.saving);
+export const selectSettingsFetchError = (state) =>
+  state.settings?.fetchError || null;
+export const selectSettingsFetchedAt = (state) =>
+  state.settings?.fetchedAt || 0;
