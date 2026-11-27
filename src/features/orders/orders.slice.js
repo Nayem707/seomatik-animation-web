@@ -1,5 +1,5 @@
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
-import { clearCart } from "@/features/cart/cart.slice";
+import { removeCartItemsByKeys } from "@/features/cart/cart.slice";
 import { api } from "@/services/api";
 import {
   toOrderStatusKey,
@@ -188,7 +188,15 @@ export const placeOrder = createAsyncThunk(
         return rejectWithValue("Your cart is empty");
       }
 
-      for (const item of cartItems) {
+      const selectedItemIds = new Set(getState().cart?.selectedItemIds || []);
+      const selectedCartItems = cartItems.filter((item) =>
+        selectedItemIds.has(item.itemKey),
+      );
+      if (selectedCartItems.length === 0) {
+        return rejectWithValue("Select at least one product to checkout");
+      }
+
+      for (const item of selectedCartItems) {
         if (!item?.id) {
           return rejectWithValue("Cart contains an invalid product");
         }
@@ -197,7 +205,7 @@ export const placeOrder = createAsyncThunk(
         }
       }
 
-      const items = cartItems.map((item) => ({
+      const items = selectedCartItems.map((item) => ({
         productId: item.id,
         quantity: item.quantity,
         ...(item.selectedColor ? { selectedColor: item.selectedColor } : {}),
@@ -212,13 +220,18 @@ export const placeOrder = createAsyncThunk(
         items,
       });
 
-      dispatch(clearCart());
+      dispatch(
+        removeCartItemsByKeys(selectedCartItems.map((item) => item.itemKey)),
+      );
       return normalizeOrder(response);
     } catch (error) {
       return rejectWithValue(
         error?.response?.data?.error?.message || "Failed to place order",
       );
     }
+  },
+  {
+    condition: (_, { getState }) => !getState().order?.placingOrder,
   },
 );
 
