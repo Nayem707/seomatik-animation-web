@@ -110,7 +110,7 @@ export default function ProductCard({
             {product.categoryTitle || product.category}
           </span>
           <Link to={`/products/${product.id}`} className="mt-1">
-            <h3 className="hover:text-primary-700 line-clamp-2 text-sm font-semibold text-slate-800 transition">
+            <h3 className="hover:text-primary-700 line-clamp-2 min-h-10 text-sm leading-5 font-semibold break-words text-slate-800 transition">
               {product.name}
             </h3>
           </Link>
