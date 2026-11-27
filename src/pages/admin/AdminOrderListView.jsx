@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link, useNavigationType, useSearchParams } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import toast from "react-hot-toast";
 import {
@@ -30,22 +30,29 @@ import AdminPageHeader from "@/components/admin/AdminPageHeader";
 import {
   fetchAdminOrders,
   selectOrders,
+  selectAdminOrdersMeta,
   selectOrdersError,
   selectOrdersLoading,
   updateAdminOrderStatus,
 } from "@/features/orders";
 import { formatCurrency, formatDate } from "@/utils";
 import { ORDER_STATUS, PAYMENT_STATUS } from "@/constants";
+import useDebounce from "@/hooks/useDebounce";
 
 const PAGE_SIZE_OPTIONS = [10, 20, 30, 50];
-const ADMIN_ORDER_LIMIT = 100;
 const ORDER_STATUS_OPTIONS = Object.values(ORDER_STATUS);
+const SORT_OPTIONS = [
+  { value: "newest", label: "Newest first" },
+  { value: "oldest", label: "Oldest first" },
+  { value: "total-desc", label: "Total: high to low" },
+  { value: "total-asc", label: "Total: low to high" },
+];
 const CUSTOMER_TABS = [
-  { value: "USER", label: "User Orders", icon: UserCircleIcon },
-  { value: "GUEST", label: "Guest Orders", icon: UserIcon },
+  { value: "user", label: "User Orders", icon: UserCircleIcon },
+  { value: "guest", label: "Guest Orders", icon: UserIcon },
 ];
 
-function OrderRowActions({ order }) {
+function OrderRowActions({ order, onUpdated }) {
   const dispatch = useDispatch();
   const [menuOpen, setMenuOpen] = useState(false);
   const [updating, setUpdating] = useState(false);
@@ -65,6 +72,7 @@ function OrderRowActions({ order }) {
       toast.success(`Order marked as ${nextStatus}`);
       setMenuOpen(false);
       setPendingCancel(false);
+      onUpdated();
     } catch (err) {
       toast.error(err || "Failed to update order");
     } finally {
@@ -168,85 +176,158 @@ function OrderRowActions({ order }) {
 export default function AdminOrderListView() {
   const dispatch = useDispatch();
   const orders = useSelector(selectOrders);
+  const ordersMeta = useSelector(selectAdminOrdersMeta);
   const loading = useSelector(selectOrdersLoading);
   const error = useSelector(selectOrdersError);
 
-  const [search, setSearch] = useState("");
-  const [status, setStatus] = useState("");
-  const [paymentStatus, setPaymentStatus] = useState("");
-  const [pageSize, setPageSize] = useState(10);
-  const [page, setPage] = useState(1);
-  const [customerType, setCustomerType] = useState(CUSTOMER_TABS[0].value);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const navigationType = useNavigationType();
+  const [refreshVersion, setRefreshVersion] = useState(0);
+  const searchEditRef = useRef(false);
 
-  const loadOrders = () =>
-    dispatch(
-      fetchAdminOrders({ page: 1, limit: ADMIN_ORDER_LIMIT, customerType }),
-    );
-
-  useEffect(() => {
-    loadOrders();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dispatch, customerType]);
-
-  const overview = useMemo(() => {
-    const pending = orders.filter(
-      (o) => o.status === ORDER_STATUS.PENDING,
-    ).length;
-    const processing = orders.filter(
-      (o) =>
-        o.status === ORDER_STATUS.PROCESSING ||
-        o.status === ORDER_STATUS.CONFIRMED,
-    ).length;
-    const shipped = orders.filter(
-      (o) => o.status === ORDER_STATUS.SHIPPED,
-    ).length;
-    const delivered = orders.filter(
-      (o) => o.status === ORDER_STATUS.DELIVERED,
-    ).length;
-    const cancelled = orders.filter(
-      (o) => o.status === ORDER_STATUS.CANCELLED,
-    ).length;
-
-    return {
-      total: orders.length,
-      pending,
-      processing,
-      shipped,
-      delivered,
-      cancelled,
-    };
-  }, [orders]);
-
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return orders.filter((o) => {
-      const matchesSearch =
-        !q ||
-        o.orderNumber?.toLowerCase().includes(q) ||
-        o.id?.toLowerCase().includes(q) ||
-        o.customer?.name?.toLowerCase().includes(q) ||
-        o.customer?.email?.toLowerCase().includes(q) ||
-        o.shipping?.phone?.includes(q);
-      const matchesStatus = !status || o.status === status;
-      const matchesPayment =
-        !paymentStatus || o.paymentStatus === paymentStatus;
-      return matchesSearch && matchesStatus && matchesPayment;
-    });
-  }, [orders, search, status, paymentStatus]);
-
-  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
-  const pagedOrders = useMemo(
-    () => filtered.slice((page - 1) * pageSize, page * pageSize),
-    [filtered, page, pageSize],
+  const requestedPage = Number(searchParams.get("page"));
+  const page =
+    Number.isInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
+  const requestedPageSize = Number(searchParams.get("limit"));
+  const pageSize = PAGE_SIZE_OPTIONS.includes(requestedPageSize)
+    ? requestedPageSize
+    : PAGE_SIZE_OPTIONS[0];
+  const requestedType = searchParams.get("type");
+  const customerType = requestedType === "guest" ? "GUEST" : "USER";
+  const type = customerType.toLowerCase();
+  const search = searchParams.get("search") || "";
+  const requestedStatus = searchParams.get("status") || "";
+  const status = ORDER_STATUS_OPTIONS.includes(requestedStatus)
+    ? requestedStatus
+    : "";
+  const requestedPaymentStatus = searchParams.get("paymentStatus") || "";
+  const paymentStatus = Object.values(PAYMENT_STATUS).includes(
+    requestedPaymentStatus,
+  )
+    ? requestedPaymentStatus
+    : "";
+  const requestedSort = searchParams.get("sort") || "";
+  const sort = SORT_OPTIONS.some((option) => option.value === requestedSort)
+    ? requestedSort
+    : SORT_OPTIONS[0].value;
+  const debouncedSearch = useDebounce(search, 350);
+  const searchIsSettled = search === debouncedSearch;
+  const listParams = useMemo(
+    () => ({
+      page,
+      limit: pageSize,
+      customerType,
+      search: search || undefined,
+      status: status || undefined,
+      paymentStatus: paymentStatus || undefined,
+      sort,
+    }),
+    [page, pageSize, customerType, search, status, paymentStatus, sort],
   );
+  const totalPages = Math.max(1, ordersMeta?.totalPages ?? 1);
+
+  const updateQuery = (
+    updates,
+    { resetPage = false, replace = false } = {},
+  ) => {
+    const next = new URLSearchParams(searchParams);
+    Object.entries(updates).forEach(([key, value]) => {
+      if (value === undefined || value === null || value === "") {
+        next.delete(key);
+      } else {
+        next.set(key, String(value));
+      }
+    });
+    if (resetPage) next.set("page", "1");
+    setSearchParams(next, { replace });
+  };
+
+  const loadOrders = () => dispatch(fetchAdminOrders(listParams));
 
   useEffect(() => {
-    setPage(1);
-  }, [search, status, paymentStatus, pageSize, customerType]);
+    if (navigationType === "POP") searchEditRef.current = false;
+  }, [navigationType]);
 
   useEffect(() => {
-    if (page > totalPages) setPage(totalPages);
-  }, [page, totalPages]);
+    const next = new URLSearchParams(searchParams);
+    let changed = false;
+    const defaults = {
+      page: String(page),
+      limit: String(pageSize),
+      type,
+      sort,
+    };
+    Object.entries(defaults).forEach(([key, value]) => {
+      if (next.get(key) !== value) {
+        next.set(key, value);
+        changed = true;
+      }
+    });
+    if (next.has("status") && !status) {
+      next.delete("status");
+      changed = true;
+    }
+    if (next.has("paymentStatus") && !paymentStatus) {
+      next.delete("paymentStatus");
+      changed = true;
+    }
+    if (next.has("search") && !search) {
+      next.delete("search");
+      changed = true;
+    }
+    if (changed) setSearchParams(next, { replace: true });
+  }, [
+    page,
+    pageSize,
+    type,
+    sort,
+    status,
+    paymentStatus,
+    search,
+    searchParams,
+    setSearchParams,
+  ]);
+
+  useEffect(() => {
+    if (!searchIsSettled) return undefined;
+    let active = true;
+    dispatch(fetchAdminOrders(listParams)).then((action) => {
+      if (!active || action.meta.requestStatus !== "fulfilled") return;
+      const fetchedTotalPages = Math.max(
+        1,
+        action.payload.meta?.totalPages ?? 1,
+      );
+      if (page > fetchedTotalPages) {
+        setSearchParams(
+          (current) => {
+            const next = new URLSearchParams(current);
+            next.set("page", String(fetchedTotalPages));
+            return next;
+          },
+          { replace: true },
+        );
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [
+    dispatch,
+    listParams,
+    page,
+    refreshVersion,
+    searchIsSettled,
+    setSearchParams,
+  ]);
+
+  const overview = ordersMeta?.stats ?? {
+    total: 0,
+    pending: 0,
+    processing: 0,
+    shipped: 0,
+    delivered: 0,
+    cancelled: 0,
+  };
 
   const columns = [
     {
@@ -316,7 +397,12 @@ export default function AdminOrderListView() {
       key: "actions",
       header: "Actions",
       cellClassName: "relative overflow-visible",
-      render: (o) => <OrderRowActions order={o} />,
+      render: (o) => (
+        <OrderRowActions
+          order={o}
+          onUpdated={() => setRefreshVersion((version) => version + 1)}
+        />
+      ),
     },
   ];
 
@@ -366,7 +452,7 @@ export default function AdminOrderListView() {
     <div className="space-y-6">
       <AdminPageHeader
         title="Orders"
-        subtitle={`${orders.length} total orders`}
+        subtitle={`${overview.total} total orders`}
       />
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-6">
@@ -410,8 +496,10 @@ export default function AdminOrderListView() {
 
       <Tabs
         tabs={CUSTOMER_TABS}
-        active={customerType}
-        onChange={setCustomerType}
+        active={type}
+        onChange={(nextType) =>
+          updateQuery({ type: nextType }, { resetPage: true })
+        }
       />
 
       <div className="card p-4">
@@ -420,13 +508,31 @@ export default function AdminOrderListView() {
             <MagnifyingGlassIcon className="pointer-events-none absolute top-1/2 left-3.5 h-5 w-5 -translate-y-1/2 text-slate-400" />
             <input
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => {
+                const replace = searchEditRef.current;
+                searchEditRef.current = true;
+                updateQuery(
+                  { search: e.target.value },
+                  { resetPage: true, replace },
+                );
+              }}
+              onFocus={() => {
+                searchEditRef.current = false;
+              }}
+              onBlur={() => {
+                searchEditRef.current = false;
+              }}
               placeholder="Search by order ID or customer…"
               className="input-base pl-11"
             />
           </div>
           <div className="sm:w-52">
-            <Select value={status} onChange={(e) => setStatus(e.target.value)}>
+            <Select
+              value={status}
+              onChange={(e) =>
+                updateQuery({ status: e.target.value }, { resetPage: true })
+              }
+            >
               <option value="">All statuses</option>
               {Object.values(ORDER_STATUS).map((s) => (
                 <option key={s}>{s}</option>
@@ -436,7 +542,12 @@ export default function AdminOrderListView() {
           <div className="sm:w-44">
             <Select
               value={paymentStatus}
-              onChange={(e) => setPaymentStatus(e.target.value)}
+              onChange={(e) =>
+                updateQuery(
+                  { paymentStatus: e.target.value },
+                  { resetPage: true },
+                )
+              }
             >
               <option value="">All payment</option>
               {Object.values(PAYMENT_STATUS).map((value) => (
@@ -449,7 +560,12 @@ export default function AdminOrderListView() {
           <div className="sm:w-36">
             <Select
               value={String(pageSize)}
-              onChange={(e) => setPageSize(Number(e.target.value))}
+              onChange={(e) =>
+                updateQuery(
+                  { limit: Number(e.target.value) },
+                  { resetPage: true },
+                )
+              }
             >
               {PAGE_SIZE_OPTIONS.map((size) => (
                 <option key={size} value={size}>
@@ -458,15 +574,35 @@ export default function AdminOrderListView() {
               ))}
             </Select>
           </div>
+          <div className="sm:w-48">
+            <Select
+              value={sort}
+              onChange={(e) =>
+                updateQuery({ sort: e.target.value }, { resetPage: true })
+              }
+            >
+              {SORT_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </Select>
+          </div>
         </div>
       </div>
 
-      {loading ? (
+      {!searchIsSettled || loading ? (
         <LoadingSpinner className="py-16" label="Loading orders..." />
+      ) : error ? (
+        <ErrorState
+          title="Could not load orders"
+          description={error}
+          onRetry={loadOrders}
+        />
       ) : (
         <Table
           columns={columns}
-          data={pagedOrders}
+          data={orders}
           rowKey="id"
           renderCard={renderCard}
           emptyState={
@@ -478,7 +614,11 @@ export default function AdminOrderListView() {
         />
       )}
 
-      <Pagination page={page} totalPages={totalPages} onChange={setPage} />
+      <Pagination
+        page={page}
+        totalPages={totalPages}
+        onChange={(nextPage) => updateQuery({ page: nextPage })}
+      />
     </div>
   );
 }

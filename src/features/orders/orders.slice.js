@@ -29,8 +29,7 @@ export const normalizeOrder = (order) => ({
     selectedSize: item.selectedSize || null,
     selectedPackageId: item.packageId || null,
     packageName: item.packageName || null,
-    packagePrice:
-      item.packagePrice != null ? Number(item.packagePrice) : null,
+    packagePrice: item.packagePrice != null ? Number(item.packagePrice) : null,
     image: getProductImage(item) || null,
     subtotal: Number(item.subtotal || 0),
   })),
@@ -85,12 +84,17 @@ export const fetchAdminOrders = createAsyncThunk(
       const statusKey = params.status
         ? toOrderStatusKey(params.status)
         : undefined;
+      const paymentStatusKey = params.paymentStatus
+        ? toPaymentStatusKey(params.paymentStatus)
+        : undefined;
       const response = await api.getOrders({
         page: params.page || 1,
         limit: params.limit || 100,
         ...(statusKey ? { status: statusKey } : {}),
+        ...(paymentStatusKey ? { paymentStatus: paymentStatusKey } : {}),
         ...(params.search ? { search: params.search } : {}),
         ...(params.customerType ? { customerType: params.customerType } : {}),
+        ...(params.sort ? { sort: params.sort } : {}),
       });
       return {
         items: (response?.data || []).map(normalizeOrder),
@@ -229,6 +233,7 @@ const upsertOrder = (list = [], order) => {
 const initialState = {
   items: [],
   adminMeta: null,
+  adminListRequestId: null,
   myItems: [],
   myMeta: null,
   currentOrder: null,
@@ -261,17 +266,20 @@ const orderSlice = createSlice({
   },
   extraReducers: (builder) => {
     builder
-      .addCase(fetchAdminOrders.pending, (state) => {
+      .addCase(fetchAdminOrders.pending, (state, action) => {
+        state.adminListRequestId = action.meta.requestId;
         state.loading = true;
         state.error = null;
       })
       .addCase(fetchAdminOrders.fulfilled, (state, action) => {
+        if (action.meta.requestId !== state.adminListRequestId) return;
         state.loading = false;
         state.items = action.payload.items;
         state.adminMeta = action.payload.meta;
         state.error = null;
       })
       .addCase(fetchAdminOrders.rejected, (state, action) => {
+        if (action.meta.requestId !== state.adminListRequestId) return;
         state.loading = false;
         state.error = action.payload || "Failed to load orders";
       })
