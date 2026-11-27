@@ -38,12 +38,14 @@ export function convertAmount(
  * Pass `{ from: "USD" }` when the amount is already in a non-default base.
  */
 export const formatCurrency = (value = 0, options = {}) => {
-  const opts = typeof options === "string" ? { currency: options } : options || {};
+  const opts =
+    typeof options === "string" ? { currency: options } : options || {};
   const displayCurrency = normalizeCurrency(
     opts.currency || getRuntimeCurrency() || "USD",
   );
   const fromCurrency = normalizeCurrency(opts.from || "BDT");
-  const rate = Number(opts.bdtPerUsd) || getRuntimeBdtPerUsd() || DEFAULT_BDT_PER_USD;
+  const rate =
+    Number(opts.bdtPerUsd) || getRuntimeBdtPerUsd() || DEFAULT_BDT_PER_USD;
   const amount =
     opts.convert === false
       ? Number(value) || 0
@@ -64,3 +66,6 @@ export const formatCurrency = (value = 0, options = {}) => {
     }).format(amount);
   }
 };
+
+export const formatCurrencyWithBdtSymbol = (value = 0, options = {}) =>
+  formatCurrency(value, options).replace(/^BDT\s/u, "৳");

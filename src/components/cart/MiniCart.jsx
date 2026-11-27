@@ -9,11 +9,12 @@ import {
   removeFromCart,
 } from "@/features/cart";
 import { toggleMiniCart } from "@/features/ui";
-import { formatCurrency, getDiscountedPrice, resolveMediaUrl } from "@/utils";
+import {
+  formatCurrencyWithBdtSymbol,
+  getDiscountedPrice,
+  resolveMediaUrl,
+} from "@/utils";
 import PackageTag from "@/components/product/PackageTag";
-
-const formatCartCurrency = (value) =>
-  formatCurrency(value).replace(/^BDT\s/u, "৳");
 
 export default function MiniCart({ open }) {
   const dispatch = useDispatch();
@@ -126,7 +127,7 @@ export default function MiniCart({ open }) {
                       )}
                     </div>
                     <p className="mt-1 text-sm font-semibold text-slate-900">
-                      {formatCartCurrency(
+                      {formatCurrencyWithBdtSymbol(
                         getDiscountedPrice(item.price, item.discount) *
                           item.quantity,
                       )}
@@ -157,7 +158,7 @@ export default function MiniCart({ open }) {
               <div className="mb-4 flex items-center justify-between text-sm">
                 <span className="text-slate-500">Subtotal</span>
                 <span className="text-lg font-bold text-slate-900">
-                  {formatCartCurrency(subtotal)}
+                  {formatCurrencyWithBdtSymbol(subtotal)}
                 </span>
               </div>
               <div className="space-y-2">

@@ -1,5 +1,10 @@
 import { useSelector } from "react-redux";
-import { getDiscountedPrice, formatCurrency, classNames } from "@/utils";
+import {
+  getDiscountedPrice,
+  formatCurrency,
+  formatCurrencyWithBdtSymbol,
+  classNames,
+} from "@/utils";
 import { selectCurrency, selectBdtPerUsd } from "@/features/settings";
 
 export default function PriceDisplay({
@@ -19,12 +24,14 @@ export default function PriceDisplay({
   const hasDiscount = discount > 0;
 
   const formatValue = (value) => {
-    const formatted = formatCurrency(value, {
+    const options = {
       from: baseCurrency,
       currency,
       bdtPerUsd,
-    });
-    return useBdtSymbol ? formatted.replace(/^BDT\s/u, "৳") : formatted;
+    };
+    return useBdtSymbol
+      ? formatCurrencyWithBdtSymbol(value, options)
+      : formatCurrency(value, options);
   };
   const renderValue = (formatted) =>
     useBdtSymbol && formatted.startsWith("৳") ? (

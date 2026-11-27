@@ -22,7 +22,11 @@ import {
   updateCartItemOptions,
 } from "@/features/cart";
 import { toggleWishlist, selectWishlistItems } from "@/features/wishlist";
-import { formatCurrency, getDiscountedPrice, resolveMediaUrl } from "@/utils";
+import {
+  formatCurrencyWithBdtSymbol,
+  getDiscountedPrice,
+  resolveMediaUrl,
+} from "@/utils";
 
 const colorSwatches = {
   Black: "#111827",
@@ -91,9 +95,13 @@ export default function CartView() {
         <div className="border-primary-100 bg-primary-50 text-primary-700 mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border px-4 py-3 text-sm">
           <TruckIcon className="h-5 w-5" />
           Delivery charge: Inside Dhaka{" "}
-          <strong>{formatCurrency(deliveryRates.INSIDE_DHAKA)}</strong> ·
-          Outside Dhaka{" "}
-          <strong>{formatCurrency(deliveryRates.OUTSIDE_DHAKA)}</strong>
+          <strong>
+            {formatCurrencyWithBdtSymbol(deliveryRates.INSIDE_DHAKA)}
+          </strong>{" "}
+          · Outside Dhaka{" "}
+          <strong>
+            {formatCurrencyWithBdtSymbol(deliveryRates.OUTSIDE_DHAKA)}
+          </strong>
         </div>
 
         <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_360px]">
@@ -176,14 +184,14 @@ export default function CartView() {
                               >
                                 <option value="">
                                   No package —{" "}
-                                  {formatCurrency(
+                                  {formatCurrencyWithBdtSymbol(
                                     Number(item.productPrice ?? item.price),
                                   )}
                                 </option>
                                 {item.packageOptions.map((pkg) => (
                                   <option key={pkg.id} value={pkg.id}>
                                     {pkg.name} —{" "}
-                                    {formatCurrency(
+                                    {formatCurrencyWithBdtSymbol(
                                       Number(item.productPrice ?? 0) +
                                         Number(pkg.price),
                                     )}
@@ -210,7 +218,7 @@ export default function CartView() {
                       </div>
                     </div>
                     <p className="font-bold text-slate-900">
-                      {formatCurrency(
+                      {formatCurrencyWithBdtSymbol(
                         getDiscountedPrice(item.price, item.discount) *
                           item.quantity,
                       )}
@@ -302,13 +310,15 @@ export default function CartView() {
                 <div className="flex justify-between">
                   <dt className="text-slate-500">Subtotal</dt>
                   <dd className="font-medium text-slate-800">
-                    {formatCurrency(subtotal)}
+                    {formatCurrencyWithBdtSymbol(subtotal)}
                   </dd>
                 </div>
                 {savings > 0 && (
                   <div className="flex justify-between text-emerald-600">
                     <dt>Discount savings</dt>
-                    <dd className="font-medium">−{formatCurrency(savings)}</dd>
+                    <dd className="font-medium">
+                      −{formatCurrencyWithBdtSymbol(savings)}
+                    </dd>
                   </div>
                 )}
                 <div className="flex justify-between">
@@ -323,7 +333,7 @@ export default function CartView() {
                       Total
                     </dt>
                     <dd className="text-xl font-bold text-slate-900">
-                      {formatCurrency(subtotal)}
+                      {formatCurrencyWithBdtSymbol(subtotal)}
                     </dd>
                   </div>
                   <p className="mt-1 text-right text-xs text-slate-400">
