@@ -131,113 +131,120 @@ export default function AdminDashboardView() {
         />
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="card p-6 lg:col-span-2">
-          <div className="mb-4 flex items-center justify-between">
+      <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-2">
+        <div className="card flex h-full min-w-0 flex-col p-6">
+          <div className="mb-4 flex min-h-7 items-center justify-between">
             <h2 className="font-semibold text-slate-900">Revenue Overview</h2>
             <span className="text-xs text-slate-400">Last 6 months</span>
           </div>
-          {salesByMonth.length === 0 ? (
-            <EmptyState
-              title="No revenue data"
-              description="Orders will appear here once customers start checking out."
-            />
-          ) : (
-            <ResponsiveContainer width="100%" height={280}>
-              <AreaChart data={salesByMonth} margin={{ left: -10, right: 10 }}>
-                <defs>
-                  <linearGradient id="rev" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#4f46e5" stopOpacity={0.3} />
-                    <stop offset="95%" stopColor="#4f46e5" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid
-                  strokeDasharray="3 3"
-                  stroke="#f1f5f9"
-                  vertical={false}
-                />
-                <XAxis
-                  dataKey="month"
-                  tick={{ fontSize: 12, fill: "#94a3b8" }}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <YAxis
-                  tick={{ fontSize: 12, fill: "#94a3b8" }}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <Tooltip
-                  contentStyle={{
-                    borderRadius: 12,
-                    border: "1px solid #e2e8f0",
-                    fontSize: 13,
-                  }}
-                  formatter={(value) => [formatCurrency(value), "Revenue"]}
-                />
-                <Area
-                  type="monotone"
-                  dataKey="revenue"
-                  stroke="#4f46e5"
-                  strokeWidth={2.5}
-                  fill="url(#rev)"
-                />
-              </AreaChart>
-            </ResponsiveContainer>
-          )}
+          <div className="min-w-0 flex-1">
+            {salesByMonth.length === 0 ? (
+              <EmptyState
+                title="No revenue data"
+                description="Orders will appear here once customers start checking out."
+              />
+            ) : (
+              <ResponsiveContainer width="100%" height={280}>
+                <AreaChart
+                  data={salesByMonth}
+                  margin={{ left: -10, right: 10 }}
+                >
+                  <defs>
+                    <linearGradient id="rev" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#4f46e5" stopOpacity={0.3} />
+                      <stop offset="95%" stopColor="#4f46e5" stopOpacity={0} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid
+                    strokeDasharray="3 3"
+                    stroke="#f1f5f9"
+                    vertical={false}
+                  />
+                  <XAxis
+                    dataKey="month"
+                    tick={{ fontSize: 12, fill: "#94a3b8" }}
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <YAxis
+                    tick={{ fontSize: 12, fill: "#94a3b8" }}
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <Tooltip
+                    contentStyle={{
+                      borderRadius: 12,
+                      border: "1px solid #e2e8f0",
+                      fontSize: 13,
+                    }}
+                    formatter={(value) => [formatCurrency(value), "Revenue"]}
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="revenue"
+                    stroke="#4f46e5"
+                    strokeWidth={2.5}
+                    fill="url(#rev)"
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            )}
+          </div>
         </div>
 
-        <div className="card p-6">
-          <h2 className="mb-4 font-semibold text-slate-900">
+        <div className="card flex h-full min-w-0 flex-col p-6">
+          <h2 className="mb-4 flex min-h-7 items-center font-semibold text-slate-900">
             Top Selling Products
           </h2>
-          {topProducts.length === 0 ? (
-            <EmptyState
-              title="No sales yet"
-              description="Top products will show once orders include items."
-            />
-          ) : (
-            <ResponsiveContainer width="100%" height={280}>
-              <BarChart
-                data={topProducts}
-                layout="vertical"
-                margin={{ left: 20, right: 10 }}
-              >
-                <CartesianGrid
-                  strokeDasharray="3 3"
-                  stroke="#f1f5f9"
-                  horizontal={false}
-                />
-                <XAxis
-                  type="number"
-                  tick={{ fontSize: 12, fill: "#94a3b8" }}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <YAxis
-                  type="category"
-                  dataKey="name"
-                  tick={{ fontSize: 11, fill: "#64748b" }}
-                  width={90}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <Tooltip
-                  contentStyle={{
-                    borderRadius: 12,
-                    border: "1px solid #e2e8f0",
-                    fontSize: 13,
-                  }}
-                />
-                <Bar
-                  dataKey="sales"
-                  fill="#f97316"
-                  radius={[0, 6, 6, 0]}
-                  barSize={18}
-                />
-              </BarChart>
-            </ResponsiveContainer>
-          )}
+          <div className="min-w-0 flex-1">
+            {topProducts.length === 0 ? (
+              <EmptyState
+                title="No sales yet"
+                description="Top products will show once orders include items."
+              />
+            ) : (
+              <ResponsiveContainer width="100%" height={280}>
+                <BarChart
+                  data={topProducts}
+                  layout="vertical"
+                  margin={{ left: 20, right: 10 }}
+                >
+                  <CartesianGrid
+                    strokeDasharray="3 3"
+                    stroke="#f1f5f9"
+                    horizontal={false}
+                  />
+                  <XAxis
+                    type="number"
+                    tick={{ fontSize: 12, fill: "#94a3b8" }}
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <YAxis
+                    type="category"
+                    dataKey="name"
+                    tick={{ fontSize: 11, fill: "#64748b" }}
+                    width={90}
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <Tooltip
+                    contentStyle={{
+                      borderRadius: 12,
+                      border: "1px solid #e2e8f0",
+                      fontSize: 13,
+                    }}
+                  />
+                  <Bar
+                    dataKey="sales"
+                    fill="#f97316"
+                    radius={[0, 6, 6, 0]}
+                    barSize={18}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            )}
+          </div>
         </div>
       </div>
 
