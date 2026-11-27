@@ -1,21 +1,27 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import toast from "react-hot-toast";
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
+  BuildingOffice2Icon,
   CalendarDaysIcon,
+  CheckIcon,
+  ClipboardDocumentIcon,
   Cog6ToothIcon,
   CreditCardIcon,
   CurrencyDollarIcon,
   EnvelopeIcon,
+  GlobeAltIcon,
+  HashtagIcon,
   MapPinIcon,
   PhoneIcon,
   ReceiptPercentIcon,
   ShoppingBagIcon,
   TruckIcon,
   UserCircleIcon,
+  UserIcon,
   XCircleIcon,
 } from "@heroicons/react/24/outline";
 import Button from "@/components/common/Button";
@@ -53,10 +59,31 @@ export default function AdminOrderDetailsView() {
   const updating = useSelector(selectOrderUpdatingStatus);
   const error = useSelector(selectOrdersError);
   const [pendingCancelStatus, setPendingCancelStatus] = useState(null);
+  const [copiedPhone, setCopiedPhone] = useState("");
+  const copyFeedbackTimeout = useRef(null);
 
   useEffect(() => {
     if (id) dispatch(fetchAdminOrderById(id));
   }, [dispatch, id]);
+
+  useEffect(
+    () => () => {
+      clearTimeout(copyFeedbackTimeout.current);
+    },
+    [],
+  );
+
+  const copyPhoneNumber = async (phone) => {
+    try {
+      await navigator.clipboard.writeText(phone);
+      setCopiedPhone(phone);
+      clearTimeout(copyFeedbackTimeout.current);
+      copyFeedbackTimeout.current = setTimeout(() => setCopiedPhone(""), 2000);
+      toast.success("Phone number copied");
+    } catch {
+      toast.error("Could not copy phone number");
+    }
+  };
 
   const applyStatusUpdate = async ({ status, paymentStatus }) => {
     try {
@@ -127,6 +154,46 @@ export default function AdminOrderDetailsView() {
     );
   }
 
+  const shipping = order.shipping || {};
+  const shippingFields = [
+    {
+      key: "fullName",
+      label: "Full Name",
+      value: shipping.fullName,
+      Icon: UserIcon,
+    },
+    {
+      key: "phone",
+      label: "Phone Number",
+      value: shipping.phone,
+      Icon: PhoneIcon,
+    },
+    {
+      key: "city",
+      label: "City",
+      value: shipping.city,
+      Icon: BuildingOffice2Icon,
+    },
+    {
+      key: "country",
+      label: "Country",
+      value: shipping.country,
+      Icon: GlobeAltIcon,
+    },
+    {
+      key: "postalCode",
+      label: "Postal/ZIP Code",
+      value: shipping.postalCode,
+      Icon: HashtagIcon,
+    },
+    {
+      key: "state",
+      label: "State/Province",
+      value: shipping.state || shipping.stateProvince || shipping.province,
+      Icon: MapPinIcon,
+    },
+  ].filter(({ value }) => value != null && String(value).trim().length > 0);
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -159,7 +226,10 @@ export default function AdminOrderDetailsView() {
           </div>
 
           <h2 className="mt-6 flex items-center gap-2 font-semibold text-slate-900">
-            <ShoppingBagIcon className="h-5 w-5 text-slate-400" aria-hidden="true" />
+            <ShoppingBagIcon
+              className="h-5 w-5 text-slate-400"
+              aria-hidden="true"
+            />
             Products
           </h2>
           <ul className="mt-4 divide-y divide-slate-100">
@@ -249,14 +319,20 @@ export default function AdminOrderDetailsView() {
         <div className="space-y-6">
           <div className="card p-6">
             <h2 className="flex items-center gap-2 font-semibold text-slate-900">
-              <Cog6ToothIcon className="h-5 w-5 text-slate-400" aria-hidden="true" />
+              <Cog6ToothIcon
+                className="h-5 w-5 text-slate-400"
+                aria-hidden="true"
+              />
               Manage Order
             </h2>
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
               <Select
                 label={
                   <span className="flex items-center gap-1.5">
-                    <Cog6ToothIcon className="h-4 w-4 text-slate-400" aria-hidden="true" />
+                    <Cog6ToothIcon
+                      className="h-4 w-4 text-slate-400"
+                      aria-hidden="true"
+                    />
                     Order status
                   </span>
                 }
@@ -271,7 +347,10 @@ export default function AdminOrderDetailsView() {
               <Select
                 label={
                   <span className="flex items-center gap-1.5">
-                    <CreditCardIcon className="h-4 w-4 text-slate-400" aria-hidden="true" />
+                    <CreditCardIcon
+                      className="h-4 w-4 text-slate-400"
+                      aria-hidden="true"
+                    />
                     Payment status
                   </span>
                 }
@@ -308,7 +387,10 @@ export default function AdminOrderDetailsView() {
                 {order.cancelledAt && (
                   <div className="flex justify-between gap-3">
                     <dt className="flex items-center gap-1.5 text-slate-500">
-                      <CalendarDaysIcon className="h-4 w-4" aria-hidden="true" />
+                      <CalendarDaysIcon
+                        className="h-4 w-4"
+                        aria-hidden="true"
+                      />
                       Date
                     </dt>
                     <dd className="text-slate-800">
@@ -333,7 +415,10 @@ export default function AdminOrderDetailsView() {
           )}
           <div className="card p-6">
             <h2 className="flex items-center gap-2 font-semibold text-slate-900">
-              <UserCircleIcon className="h-5 w-5 text-slate-400" aria-hidden="true" />
+              <UserCircleIcon
+                className="h-5 w-5 text-slate-400"
+                aria-hidden="true"
+              />
               Customer
             </h2>
             <div className="mt-3 flex items-start gap-3 text-sm text-slate-600">
@@ -344,13 +429,19 @@ export default function AdminOrderDetailsView() {
                 </p>
                 {order.customer?.email && (
                   <p className="mt-0.5 flex items-center gap-1.5">
-                    <EnvelopeIcon className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
+                    <EnvelopeIcon
+                      className="h-4 w-4 shrink-0 text-slate-400"
+                      aria-hidden="true"
+                    />
                     {order.customer.email}
                   </p>
                 )}
                 {order.isGuest && (
                   <p className="mt-1 flex items-center gap-1.5">
-                    <PhoneIcon className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
+                    <PhoneIcon
+                      className="h-4 w-4 shrink-0 text-slate-400"
+                      aria-hidden="true"
+                    />
                     Guest checkout · {order.shipping?.phone}
                   </p>
                 )}
@@ -368,33 +459,73 @@ export default function AdminOrderDetailsView() {
           </div>
           <div className="card p-6">
             <h2 className="flex items-center gap-2 font-semibold text-slate-900">
-              <TruckIcon className="h-5 w-5 text-slate-400" aria-hidden="true" />
+              <TruckIcon
+                className="h-5 w-5 text-slate-400"
+                aria-hidden="true"
+              />
               Shipping Address
             </h2>
-            <div className="mt-3 space-y-0.5 text-sm text-slate-600">
-              <p className="font-medium text-slate-800">
-                {order.shipping.fullName}
-              </p>
-              <p className="flex items-center gap-1.5">
-                <PhoneIcon className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
-                {order.shipping.phone}
-              </p>
-              <p className="flex items-start gap-1.5">
-                <MapPinIcon className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
-                <span>{order.shipping.address}</span>
-              </p>
-              <p>
-                {order.shipping.city}
-                {order.shipping.postalCode
-                  ? `, ${order.shipping.postalCode}`
-                  : ""}
-              </p>
-              <p>{order.shipping.country}</p>
-            </div>
+            <dl className="mt-4 space-y-4">
+              <div className="grid gap-x-4 gap-y-4 sm:grid-cols-2">
+                {shippingFields.map(({ key, label, value, Icon }) => (
+                  <div key={key} className="min-w-0">
+                    <dt className="flex items-center gap-1.5 text-xs font-medium tracking-wide text-slate-400 uppercase">
+                      <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      {label}
+                    </dt>
+                    <dd className="mt-1 flex min-w-0 flex-wrap items-center justify-between gap-2 text-sm break-words text-slate-700">
+                      <span className="min-w-0">{value}</span>
+                      {key === "phone" && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          leftIcon={
+                            copiedPhone === value
+                              ? CheckIcon
+                              : ClipboardDocumentIcon
+                          }
+                          onClick={() => copyPhoneNumber(String(value))}
+                          className={
+                            copiedPhone === value
+                              ? "shrink-0 text-emerald-700 hover:bg-emerald-50 hover:text-emerald-800"
+                              : "shrink-0"
+                          }
+                          aria-label={
+                            copiedPhone === value
+                              ? "Phone number copied"
+                              : "Copy phone number"
+                          }
+                        >
+                          {copiedPhone === value ? "Copied" : "Copy"}
+                        </Button>
+                      )}
+                    </dd>
+                  </div>
+                ))}
+              </div>
+              {shipping.address && String(shipping.address).trim() && (
+                <div className="border-t border-slate-100 pt-4">
+                  <dt className="flex items-center gap-1.5 text-xs font-medium tracking-wide text-slate-400 uppercase">
+                    <MapPinIcon
+                      className="h-4 w-4 shrink-0"
+                      aria-hidden="true"
+                    />
+                    Street Address
+                  </dt>
+                  <dd className="mt-1 text-sm break-words text-slate-700">
+                    {shipping.address}
+                  </dd>
+                </div>
+              )}
+            </dl>
           </div>
           <div className="card p-6">
             <h2 className="flex items-center gap-2 font-semibold text-slate-900">
-              <CreditCardIcon className="h-5 w-5 text-slate-400" aria-hidden="true" />
+              <CreditCardIcon
+                className="h-5 w-5 text-slate-400"
+                aria-hidden="true"
+              />
               Payment
             </h2>
             <div className="mt-3 flex items-center justify-between text-sm">
