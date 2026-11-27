@@ -1,4 +1,5 @@
 import { CheckIcon } from "@heroicons/react/24/solid";
+import { XCircleIcon } from "@heroicons/react/24/outline";
 import { ORDER_STATUS, ORDER_STATUS_FLOW } from "@/constants";
 import { classNames } from "@/utils";
 
@@ -7,7 +8,7 @@ export default function OrderStatusTimeline({ status }) {
     return (
       <div className="flex items-center gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3">
         <span className="flex h-8 w-8 items-center justify-center rounded-full bg-red-100 text-red-600">
-          ✕
+          <XCircleIcon className="h-5 w-5" aria-hidden="true" />
         </span>
         <div>
           <p className="text-sm font-semibold text-red-700">Order Cancelled</p>

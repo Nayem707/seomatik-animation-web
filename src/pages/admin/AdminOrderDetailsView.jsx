@@ -2,7 +2,22 @@ import { useEffect, useState } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import toast from "react-hot-toast";
-import { ArrowLeftIcon } from "@heroicons/react/24/outline";
+import {
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  CalendarDaysIcon,
+  Cog6ToothIcon,
+  CreditCardIcon,
+  CurrencyDollarIcon,
+  EnvelopeIcon,
+  MapPinIcon,
+  PhoneIcon,
+  ReceiptPercentIcon,
+  ShoppingBagIcon,
+  TruckIcon,
+  UserCircleIcon,
+  XCircleIcon,
+} from "@heroicons/react/24/outline";
 import Button from "@/components/common/Button";
 import Select from "@/components/common/Select";
 import EmptyState from "@/components/common/EmptyState";
@@ -104,7 +119,7 @@ export default function AdminOrderDetailsView() {
       <EmptyState
         title="Order not found"
         action={
-          <Button as={Link} to="/admin/orders">
+          <Button as={Link} to="/admin/orders" leftIcon={ArrowLeftIcon}>
             Back to orders
           </Button>
         }
@@ -126,8 +141,9 @@ export default function AdminOrderDetailsView() {
           <h1 className="text-2xl font-bold text-slate-900">
             Order {order.orderNumber || order.id}
           </h1>
-          <p className="mt-0.5 text-sm text-slate-400">
-            Placed on {formatDate(order.date)}
+          <p className="mt-1 flex items-center gap-1.5 text-sm text-slate-400">
+            <CalendarDaysIcon className="h-4 w-4" aria-hidden="true" />
+            <span>Placed on {formatDate(order.date)}</span>
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -142,7 +158,10 @@ export default function AdminOrderDetailsView() {
             <OrderStatusTimeline status={order.status} />
           </div>
 
-          <h2 className="mt-6 font-semibold text-slate-900">Products</h2>
+          <h2 className="mt-6 flex items-center gap-2 font-semibold text-slate-900">
+            <ShoppingBagIcon className="h-5 w-5 text-slate-400" aria-hidden="true" />
+            Products
+          </h2>
           <ul className="mt-4 divide-y divide-slate-100">
             {order.items.map((item, idx) => (
               <li
@@ -189,19 +208,28 @@ export default function AdminOrderDetailsView() {
           </ul>
           <dl className="mt-4 space-y-2 border-t border-slate-100 pt-4 text-sm">
             <div className="flex justify-between">
-              <dt className="text-slate-500">Subtotal</dt>
+              <dt className="flex items-center gap-1.5 text-slate-500">
+                <ReceiptPercentIcon className="h-4 w-4" aria-hidden="true" />
+                Subtotal
+              </dt>
               <dd className="text-slate-800">
                 {formatCurrency(order.subtotal)}
               </dd>
             </div>
             {order.discount > 0 && (
               <div className="flex justify-between text-emerald-600">
-                <dt>Discount</dt>
+                <dt className="flex items-center gap-1.5">
+                  <ReceiptPercentIcon className="h-4 w-4" aria-hidden="true" />
+                  Discount
+                </dt>
                 <dd>−{formatCurrency(order.discount)}</dd>
               </div>
             )}
             <div className="flex justify-between">
-              <dt className="text-slate-500">Shipping</dt>
+              <dt className="flex items-center gap-1.5 text-slate-500">
+                <TruckIcon className="h-4 w-4" aria-hidden="true" />
+                Shipping
+              </dt>
               <dd className="text-slate-800">
                 {order.shippingCost === 0
                   ? "Free"
@@ -209,7 +237,10 @@ export default function AdminOrderDetailsView() {
               </dd>
             </div>
             <div className="flex justify-between border-t border-slate-100 pt-2 text-base font-bold text-slate-900">
-              <dt>Total</dt>
+              <dt className="flex items-center gap-1.5">
+                <CurrencyDollarIcon className="h-4 w-4" aria-hidden="true" />
+                Total
+              </dt>
               <dd>{formatCurrency(order.total)}</dd>
             </div>
           </dl>
@@ -217,10 +248,18 @@ export default function AdminOrderDetailsView() {
 
         <div className="space-y-6">
           <div className="card p-6">
-            <h2 className="font-semibold text-slate-900">Manage Order</h2>
+            <h2 className="flex items-center gap-2 font-semibold text-slate-900">
+              <Cog6ToothIcon className="h-5 w-5 text-slate-400" aria-hidden="true" />
+              Manage Order
+            </h2>
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
               <Select
-                label="Order status"
+                label={
+                  <span className="flex items-center gap-1.5">
+                    <Cog6ToothIcon className="h-4 w-4 text-slate-400" aria-hidden="true" />
+                    Order status
+                  </span>
+                }
                 value={order.status}
                 disabled={updating}
                 onChange={(e) => handleStatusChange(e.target.value)}
@@ -230,7 +269,12 @@ export default function AdminOrderDetailsView() {
                 ))}
               </Select>
               <Select
-                label="Payment status"
+                label={
+                  <span className="flex items-center gap-1.5">
+                    <CreditCardIcon className="h-4 w-4 text-slate-400" aria-hidden="true" />
+                    Payment status
+                  </span>
+                }
                 value={order.paymentStatus}
                 disabled={updating}
                 onChange={(e) => handlePaymentChange(e.target.value)}
@@ -243,10 +287,16 @@ export default function AdminOrderDetailsView() {
           </div>
           {order.status === ORDER_STATUS.CANCELLED && (
             <div className="card border-red-200 p-6">
-              <h2 className="font-semibold text-red-700">Cancellation</h2>
+              <h2 className="flex items-center gap-2 font-semibold text-red-700">
+                <XCircleIcon className="h-5 w-5" aria-hidden="true" />
+                Cancellation
+              </h2>
               <dl className="mt-3 space-y-1.5 text-sm">
                 <div className="flex justify-between gap-3">
-                  <dt className="text-slate-500">Cancelled by</dt>
+                  <dt className="flex items-center gap-1.5 text-slate-500">
+                    <UserCircleIcon className="h-4 w-4" aria-hidden="true" />
+                    Cancelled by
+                  </dt>
                   <dd className="text-slate-800">
                     {order.cancelledBy === "CUSTOMER"
                       ? "Customer"
@@ -257,7 +307,10 @@ export default function AdminOrderDetailsView() {
                 </div>
                 {order.cancelledAt && (
                   <div className="flex justify-between gap-3">
-                    <dt className="text-slate-500">Date</dt>
+                    <dt className="flex items-center gap-1.5 text-slate-500">
+                      <CalendarDaysIcon className="h-4 w-4" aria-hidden="true" />
+                      Date
+                    </dt>
                     <dd className="text-slate-800">
                       {formatDate(order.cancelledAt)}
                     </dd>
@@ -279,38 +332,57 @@ export default function AdminOrderDetailsView() {
             </div>
           )}
           <div className="card p-6">
-            <h2 className="font-semibold text-slate-900">Customer</h2>
+            <h2 className="flex items-center gap-2 font-semibold text-slate-900">
+              <UserCircleIcon className="h-5 w-5 text-slate-400" aria-hidden="true" />
+              Customer
+            </h2>
             <div className="mt-3 flex items-start gap-3 text-sm text-slate-600">
               <Avatar name={order.customer?.name} size="md" />
               <div>
                 <p className="font-medium text-slate-800">
                   {order.customer?.name}
                 </p>
-                <p>{order.customer?.email}</p>
+                {order.customer?.email && (
+                  <p className="mt-0.5 flex items-center gap-1.5">
+                    <EnvelopeIcon className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
+                    {order.customer.email}
+                  </p>
+                )}
                 {order.isGuest && (
-                  <p className="mt-1">
+                  <p className="mt-1 flex items-center gap-1.5">
+                    <PhoneIcon className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
                     Guest checkout · {order.shipping?.phone}
                   </p>
                 )}
                 {order.customer?.id && (
                   <Link
                     to={`/admin/users/${order.customer.id}`}
-                    className="text-primary-600 hover:text-primary-700 mt-2 inline-block text-sm font-medium"
+                    className="text-primary-600 hover:text-primary-700 mt-2 inline-flex items-center gap-1 text-sm font-medium"
                   >
-                    View customer →
+                    <span>View customer</span>
+                    <ArrowRightIcon className="h-4 w-4" aria-hidden="true" />
                   </Link>
                 )}
               </div>
             </div>
           </div>
           <div className="card p-6">
-            <h2 className="font-semibold text-slate-900">Shipping Address</h2>
+            <h2 className="flex items-center gap-2 font-semibold text-slate-900">
+              <TruckIcon className="h-5 w-5 text-slate-400" aria-hidden="true" />
+              Shipping Address
+            </h2>
             <div className="mt-3 space-y-0.5 text-sm text-slate-600">
               <p className="font-medium text-slate-800">
                 {order.shipping.fullName}
               </p>
-              <p>{order.shipping.phone}</p>
-              <p>{order.shipping.address}</p>
+              <p className="flex items-center gap-1.5">
+                <PhoneIcon className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
+                {order.shipping.phone}
+              </p>
+              <p className="flex items-start gap-1.5">
+                <MapPinIcon className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
+                <span>{order.shipping.address}</span>
+              </p>
               <p>
                 {order.shipping.city}
                 {order.shipping.postalCode
@@ -321,9 +393,15 @@ export default function AdminOrderDetailsView() {
             </div>
           </div>
           <div className="card p-6">
-            <h2 className="font-semibold text-slate-900">Payment</h2>
+            <h2 className="flex items-center gap-2 font-semibold text-slate-900">
+              <CreditCardIcon className="h-5 w-5 text-slate-400" aria-hidden="true" />
+              Payment
+            </h2>
             <div className="mt-3 flex items-center justify-between text-sm">
-              <span className="text-slate-500">{order.paymentMethod}</span>
+              <span className="flex items-center gap-1.5 text-slate-500">
+                <CurrencyDollarIcon className="h-4 w-4" aria-hidden="true" />
+                {order.paymentMethod}
+              </span>
               <OrderStatusBadge status={order.paymentStatus} type="payment" />
             </div>
           </div>
@@ -337,6 +415,8 @@ export default function AdminOrderDetailsView() {
         message="Cancelling restores product stock for this order. This cannot be undone from the UI."
         confirmText="Cancel order"
         cancelText="Keep order"
+        cancelIcon={ArrowLeftIcon}
+        confirmIcon={XCircleIcon}
         loading={updating}
         onConfirm={async () => {
           const next = pendingCancelStatus;
