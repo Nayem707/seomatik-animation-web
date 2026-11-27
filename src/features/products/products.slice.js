@@ -73,7 +73,8 @@ export const createProduct = createAsyncThunk(
   "product/createProduct",
   async (payload, { rejectWithValue }) => {
     try {
-      return await api.createProduct(payload);
+      const response = await api.createProduct(payload);
+      return { product: response.data, stats: response.meta?.stats };
     } catch (error) {
       return rejectWithValue(
         getErrorMessage(error, "Failed to create product"),
@@ -86,7 +87,8 @@ export const updateProduct = createAsyncThunk(
   "product/updateProduct",
   async ({ id, payload }, { rejectWithValue }) => {
     try {
-      return await api.updateProduct(id, payload);
+      const response = await api.updateProduct(id, payload);
+      return { product: response.data, stats: response.meta?.stats };
     } catch (error) {
       return rejectWithValue(
         getErrorMessage(error, "Failed to update product"),
@@ -99,8 +101,8 @@ export const deleteProduct = createAsyncThunk(
   "product/deleteProduct",
   async (id, { rejectWithValue }) => {
     try {
-      await api.deleteProduct(id);
-      return id;
+      const response = await api.deleteProduct(id);
+      return { id, stats: response.meta?.stats };
     } catch (error) {
       return rejectWithValue(
         getErrorMessage(error, "Failed to delete product"),
@@ -128,6 +130,9 @@ const bumpMetaTotal = (meta, delta) => {
     totalPages: Math.ceil(total / limit) || 1,
   };
 };
+
+const setMetaStats = (meta, stats) =>
+  stats ? { ...(meta || {}), stats } : meta;
 
 const initialState = {
   items: [],
@@ -223,8 +228,10 @@ const productSlice = createSlice({
       })
       .addCase(createProduct.fulfilled, (state, action) => {
         state.mutationLoading = false;
-        upsertItem(state.items, action.payload);
+        state.listRequestId = null;
+        upsertItem(state.items, action.payload.product);
         state.listMeta = bumpMetaTotal(state.listMeta, 1);
+        state.listMeta = setMetaStats(state.listMeta, action.payload.stats);
       })
       .addCase(createProduct.rejected, (state, action) => {
         state.mutationLoading = false;
@@ -236,13 +243,16 @@ const productSlice = createSlice({
       })
       .addCase(updateProduct.fulfilled, (state, action) => {
         state.mutationLoading = false;
-        const index = state.items.findIndex((p) => p.id === action.payload.id);
+        state.listRequestId = null;
+        const product = action.payload.product;
+        const index = state.items.findIndex((p) => p.id === product.id);
         if (index !== -1) {
-          state.items[index] = action.payload;
+          state.items[index] = product;
         }
-        if (state.currentProduct?.id === action.payload.id) {
-          state.currentProduct = action.payload;
+        if (state.currentProduct?.id === product.id) {
+          state.currentProduct = product;
         }
+        state.listMeta = setMetaStats(state.listMeta, action.payload.stats);
       })
       .addCase(updateProduct.rejected, (state, action) => {
         state.mutationLoading = false;
@@ -254,9 +264,11 @@ const productSlice = createSlice({
       })
       .addCase(deleteProduct.fulfilled, (state, action) => {
         state.mutationLoading = false;
-        state.items = state.items.filter((p) => p.id !== action.payload);
+        state.listRequestId = null;
+        state.items = state.items.filter((p) => p.id !== action.payload.id);
         state.listMeta = bumpMetaTotal(state.listMeta, -1);
-        if (state.currentProduct?.id === action.payload) {
+        state.listMeta = setMetaStats(state.listMeta, action.payload.stats);
+        if (state.currentProduct?.id === action.payload.id) {
           state.currentProduct = null;
         }
       })

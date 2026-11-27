@@ -80,26 +80,13 @@ export default function AdminProductListView() {
     [filtered, page, pageSize],
   );
 
-  const overview = useMemo(() => {
-    const active = products.filter(
-      (p) => toProductStatusKey(p.status) === "ACTIVE",
-    ).length;
-    const draft = products.filter(
-      (p) => toProductStatusKey(p.status) === "DRAFT",
-    ).length;
-    const archived = products.filter(
-      (p) => toProductStatusKey(p.status) === "ARCHIVED",
-    ).length;
-    const outOfStock = products.filter((p) => p.stock === 0).length;
-
-    return {
-      total: productsMeta?.total ?? products.length,
-      active,
-      draft,
-      archived,
-      outOfStock,
-    };
-  }, [products, productsMeta]);
+  const overview = productsMeta?.stats ?? {
+    total: 0,
+    active: 0,
+    draft: 0,
+    archived: 0,
+    outOfStock: 0,
+  };
 
   useEffect(() => {
     dispatch(fetchProducts({ limit: ADMIN_PRODUCT_LIMIT }));
