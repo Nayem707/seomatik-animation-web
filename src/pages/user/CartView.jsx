@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import toast from "react-hot-toast";
@@ -14,11 +15,16 @@ import QuantitySelector from "@/components/common/QuantitySelector";
 import EmptyState from "@/components/common/EmptyState";
 import Breadcrumb from "@/components/common/Breadcrumb";
 import {
+  clearCartSelection,
+  selectAllCartItems,
+  selectCartSelectedItemIds,
+  selectSelectedCartItems,
+  selectSelectedCartTotals,
   selectCartItems,
-  selectCartTotals,
   selectDeliveryRates,
   removeFromCart,
   setQuantity,
+  toggleCartItemSelection,
   updateCartItemOptions,
 } from "@/features/cart";
 import { toggleWishlist, selectWishlistItems } from "@/features/wishlist";
@@ -53,11 +59,24 @@ const colorSwatches = {
 export default function CartView() {
   const dispatch = useDispatch();
   const items = useSelector(selectCartItems);
+  const selectedItemIds = useSelector(selectCartSelectedItemIds);
+  const selectedItems = useSelector(selectSelectedCartItems);
   const wishlist = useSelector(selectWishlistItems);
-  const { subtotal } = useSelector(selectCartTotals);
+  const { subtotal } = useSelector(selectSelectedCartTotals);
   const deliveryRates = useSelector(selectDeliveryRates);
+  const selectAllRef = useRef(null);
+  const selectedItemKeySet = new Set(selectedItemIds);
+  const allSelected =
+    items.length > 0 && selectedItemIds.length === items.length;
+  const someSelected = selectedItemIds.length > 0 && !allSelected;
 
-  const savings = items.reduce(
+  useEffect(() => {
+    if (selectAllRef.current) {
+      selectAllRef.current.indeterminate = someSelected;
+    }
+  }, [someSelected]);
+
+  const savings = selectedItems.reduce(
     (sum, i) =>
       sum + (i.price - getDiscountedPrice(i.price, i.discount)) * i.quantity,
     0,
@@ -107,18 +126,66 @@ export default function CartView() {
         <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_360px]">
           {/* Items */}
           <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3">
+              <label className="flex cursor-pointer items-center gap-2 text-sm font-medium text-slate-700">
+                <input
+                  ref={selectAllRef}
+                  type="checkbox"
+                  checked={allSelected}
+                  aria-checked={someSelected ? "mixed" : allSelected}
+                  onChange={(event) =>
+                    dispatch(
+                      event.target.checked
+                        ? selectAllCartItems()
+                        : clearCartSelection(),
+                    )
+                  }
+                  className="text-primary-600 focus:ring-primary-500 h-4 w-4 rounded border-slate-300"
+                />
+                Select all
+              </label>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                <span className="text-sm text-slate-500">
+                  {selectedItems.length} of {items.length} products selected
+                </span>
+                <button
+                  type="button"
+                  disabled={selectedItems.length === 0}
+                  onClick={() => dispatch(clearCartSelection())}
+                  className="text-primary-700 hover:text-primary-800 text-sm font-medium disabled:cursor-not-allowed disabled:text-slate-400"
+                >
+                  Clear selection
+                </button>
+              </div>
+            </div>
+
             {items.map((item) => (
               <div
                 key={item.itemKey || item.cartItemId || item.id}
-                className="card flex flex-col gap-4 p-4 sm:flex-row"
+                className={`card flex flex-col gap-4 p-4 transition-colors sm:flex-row ${
+                  selectedItemKeySet.has(item.itemKey)
+                    ? "border-primary-200 bg-primary-50/30 ring-primary-100 ring-1"
+                    : ""
+                }`}
               >
-                <Link to={`/products/${item.id}`} className="shrink-0">
-                  <img
-                    src={resolveMediaUrl(item.image)}
-                    alt={item.name}
-                    className="h-28 w-full rounded-lg border border-slate-100 object-cover sm:w-28"
+                <div className="flex shrink-0 items-start gap-3">
+                  <input
+                    type="checkbox"
+                    checked={selectedItemKeySet.has(item.itemKey)}
+                    aria-label={`Select ${item.name}`}
+                    onChange={() =>
+                      dispatch(toggleCartItemSelection(item.itemKey))
+                    }
+                    className="text-primary-600 focus:ring-primary-500 mt-1 h-4 w-4 rounded border-slate-300"
                   />
-                </Link>
+                  <Link to={`/products/${item.id}`} className="shrink-0">
+                    <img
+                      src={resolveMediaUrl(item.image)}
+                      alt={item.name}
+                      className="h-28 w-28 rounded-lg border border-slate-100 object-cover"
+                    />
+                  </Link>
+                </div>
                 <div className="flex flex-1 flex-col">
                   <div className="flex justify-between gap-3">
                     <div>
@@ -342,11 +409,12 @@ export default function CartView() {
                 </div>
               </dl>
               <Button
-                as={Link}
-                to="/checkout"
+                {...(selectedItems.length > 0
+                  ? { as: Link, to: "/checkout" }
+                  : { type: "button", disabled: true })}
                 fullWidth
                 size="lg"
-                className="mt-5"
+                className="mt-5 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 Proceed to Checkout
               </Button>
