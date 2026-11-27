@@ -23,6 +23,7 @@ export default function ProductGrid({
   skeletonCount = 8,
   lockWhenInCart = false,
   columns = "lg:grid-cols-4",
+  useBdtSymbol = false,
 }) {
   if (loading) {
     return (
@@ -60,6 +61,7 @@ export default function ProductGrid({
           key={product.id}
           product={product}
           lockWhenInCart={lockWhenInCart}
+          useBdtSymbol={useBdtSymbol}
         />
       ))}
     </div>

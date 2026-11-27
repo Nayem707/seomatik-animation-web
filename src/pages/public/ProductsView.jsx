@@ -725,6 +725,7 @@ export default function ProductsView() {
               loading={productsLoading}
               lockWhenInCart
               columns="lg:grid-cols-3 xl:grid-cols-4"
+              useBdtSymbol
             />
           )}
           {totalPages > 1 && (

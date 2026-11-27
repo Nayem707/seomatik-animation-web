@@ -11,18 +11,32 @@ export default function PriceDisplay({
   hideDecimals = false,
   baseCurrency = "BDT",
   compactOnMobile = false,
+  useBdtSymbol = false,
 }) {
   const currency = useSelector(selectCurrency);
   const bdtPerUsd = useSelector(selectBdtPerUsd);
   const final = getDiscountedPrice(price, discount);
   const hasDiscount = discount > 0;
 
-  const formatValue = (value) =>
-    formatCurrency(value, {
+  const formatValue = (value) => {
+    const formatted = formatCurrency(value, {
       from: baseCurrency,
       currency,
       bdtPerUsd,
     });
+    return useBdtSymbol ? formatted.replace(/^BDT\s/u, "৳") : formatted;
+  };
+  const renderValue = (formatted) =>
+    useBdtSymbol && formatted.startsWith("৳") ? (
+      <>
+        <span className="mr-px inline-block align-baseline text-[1.15em] leading-none">
+          ৳
+        </span>
+        {formatted.slice(1)}
+      </>
+    ) : (
+      formatted
+    );
 
   const displayedFinal = formatValue(hideDecimals ? Math.trunc(final) : final);
   const displayedOriginal = formatValue(
@@ -45,7 +59,7 @@ export default function PriceDisplay({
           compactOnMobile && "max-[375px]:text-sm",
         )}
       >
-        {displayedFinal}
+        {renderValue(displayedFinal)}
       </span>
       {hasDiscount && (
         <span
@@ -54,7 +68,7 @@ export default function PriceDisplay({
             compactOnMobile && "max-[375px]:text-[10px]",
           )}
         >
-          {displayedOriginal}
+          {renderValue(displayedOriginal)}
         </span>
       )}
     </div>

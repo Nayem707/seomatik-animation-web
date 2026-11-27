@@ -19,7 +19,11 @@ import { toggleWishlist, selectWishlistItems } from "@/features/wishlist";
 import useAddProductToCart from "@/hooks/useAddProductToCart";
 import { classNames, getProductImage } from "@/utils";
 
-export default function ProductCard({ product, lockWhenInCart = false }) {
+export default function ProductCard({
+  product,
+  lockWhenInCart = false,
+  useBdtSymbol = false,
+}) {
   const dispatch = useDispatch();
   const wishlist = useSelector(selectWishlistItems);
   const inCart = useSelector(selectIsProductInCart(product.id));
@@ -125,6 +129,7 @@ export default function ProductCard({ product, lockWhenInCart = false }) {
               hideDecimals
               className="min-w-0 flex-wrap lg:flex-nowrap"
               compactOnMobile
+              useBdtSymbol={useBdtSymbol}
             />
             {lockWhenInCart && cartLocked && !outOfStock ? (
               <button
