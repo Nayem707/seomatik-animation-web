@@ -1,10 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import {
-  Link,
-  useNavigate,
-  useNavigationType,
-  useSearchParams,
-} from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import toast from "react-hot-toast";
 import {
@@ -18,6 +13,7 @@ import {
   DocumentTextIcon,
   ArchiveBoxIcon,
   ExclamationTriangleIcon,
+  ArrowPathIcon,
 } from "@heroicons/react/24/outline";
 import Button from "@/components/common/Button";
 import Badge from "@/components/common/Badge";
@@ -42,6 +38,7 @@ import {
 import { fetchCategories, selectCategories } from "@/features/categories";
 import { formatCurrency, formatDate, getProductImage } from "@/utils";
 import useDebounce from "@/hooks/useDebounce";
+import { loadState, removeState, saveState } from "@/utils/storage";
 import {
   PRODUCT_STATUS,
   toProductStatusKey,
@@ -56,6 +53,38 @@ const SORT_OPTIONS = [
   { value: "price-desc", label: "Price: high to low" },
   { value: "rating", label: "Highest rated" },
 ];
+const PRODUCT_LIST_STATE_KEY = "admin.products.list.v1";
+const DEFAULT_PRODUCT_LIST_STATE = {
+  page: 1,
+  limit: PAGE_SIZE_OPTIONS[0],
+  search: "",
+  category: "",
+  status: "",
+  sort: SORT_OPTIONS[0].value,
+};
+
+function loadProductListState() {
+  const saved = loadState(PRODUCT_LIST_STATE_KEY, null);
+  if (!saved || typeof saved !== "object" || Array.isArray(saved)) {
+    removeState(PRODUCT_LIST_STATE_KEY);
+    return DEFAULT_PRODUCT_LIST_STATE;
+  }
+
+  return {
+    page: Number.isSafeInteger(saved.page) && saved.page > 0 ? saved.page : 1,
+    limit: PAGE_SIZE_OPTIONS.includes(saved.limit)
+      ? saved.limit
+      : DEFAULT_PRODUCT_LIST_STATE.limit,
+    search: typeof saved.search === "string" ? saved.search : "",
+    category: typeof saved.category === "string" ? saved.category : "",
+    status: Object.prototype.hasOwnProperty.call(PRODUCT_STATUS, saved.status)
+      ? saved.status
+      : "",
+    sort: SORT_OPTIONS.some((option) => option.value === saved.sort)
+      ? saved.sort
+      : DEFAULT_PRODUCT_LIST_STATE.sort,
+  };
+}
 
 export default function AdminProductListView() {
   const products = useSelector(selectProducts);
@@ -66,46 +95,27 @@ export default function AdminProductListView() {
   const categories = useSelector(selectCategories);
   const dispatch = useDispatch();
   const navigate = useNavigate();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const navigationType = useNavigationType();
 
+  const [tableState, setTableState] = useState(loadProductListState);
+  const [categoriesLoaded, setCategoriesLoaded] = useState(false);
   const [toDelete, setToDelete] = useState(null);
   const [refreshVersion, setRefreshVersion] = useState(0);
-  const searchEditRef = useRef(false);
+  const skipPersistRef = useRef(false);
 
-  const requestedPage = Number(searchParams.get("page"));
-  const page =
-    Number.isInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
-  const requestedPageSize = Number(searchParams.get("limit"));
-  const pageSize = PAGE_SIZE_OPTIONS.includes(requestedPageSize)
-    ? requestedPageSize
-    : PAGE_SIZE_OPTIONS[0];
-  const search = searchParams.get("search") || "";
-  const category = searchParams.get("category") || "";
-  const requestedStatus = searchParams.get("status") || "";
-  const status = Object.prototype.hasOwnProperty.call(
-    PRODUCT_STATUS,
-    requestedStatus,
-  )
-    ? requestedStatus
-    : "";
-  const requestedSort = searchParams.get("sort") || "";
-  const sort = SORT_OPTIONS.some((option) => option.value === requestedSort)
-    ? requestedSort
-    : SORT_OPTIONS[0].value;
+  const { page, limit, search, category, status, sort } = tableState;
   const debouncedSearch = useDebounce(search, 350);
   const searchIsSettled = search === debouncedSearch;
 
   const listParams = useMemo(
     () => ({
       page,
-      limit: pageSize,
+      limit,
       search: search || undefined,
       category: category || undefined,
       status: status || undefined,
       sort,
     }),
-    [page, pageSize, search, category, status, sort],
+    [page, limit, search, category, status, sort],
   );
   const totalPages = Math.max(1, productsMeta?.totalPages ?? 1);
 
@@ -117,65 +127,29 @@ export default function AdminProductListView() {
     outOfStock: 0,
   };
 
-  const updateQuery = (updates, { resetPage = false, replace = false } = {}) => {
-    const next = new URLSearchParams(searchParams);
-    Object.entries(updates).forEach(([key, value]) => {
-      if (value === undefined || value === null || value === "") {
-        next.delete(key);
-      } else {
-        next.set(key, String(value));
-      }
-    });
-    if (resetPage) next.set("page", "1");
-    setSearchParams(next, { replace });
+  const updateTableState = (updates, { resetPage = false } = {}) => {
+    setTableState((current) => ({
+      ...current,
+      ...updates,
+      ...(resetPage ? { page: 1 } : {}),
+    }));
+  };
+
+  const resetFilters = () => {
+    skipPersistRef.current = true;
+    removeState(PRODUCT_LIST_STATE_KEY);
+    setTableState({ ...DEFAULT_PRODUCT_LIST_STATE });
+    setRefreshVersion((version) => version + 1);
   };
 
   useEffect(() => {
-    if (navigationType === "POP") searchEditRef.current = false;
-  }, [navigationType]);
-
-  useEffect(() => {
-    const next = new URLSearchParams(searchParams);
-    let changed = false;
-    const defaults = {
-      page: String(page),
-      limit: String(pageSize),
-      sort,
-    };
-
-    Object.entries(defaults).forEach(([key, value]) => {
-      if (next.get(key) !== value) {
-        next.set(key, value);
-        changed = true;
-      }
-    });
-
-    if (next.has("status") && !status) {
-      next.delete("status");
-      changed = true;
+    if (skipPersistRef.current) {
+      removeState(PRODUCT_LIST_STATE_KEY);
+      skipPersistRef.current = false;
+      return;
     }
-
-    if (next.has("search") && !search) {
-      next.delete("search");
-      changed = true;
-    }
-
-    if (next.has("category") && !category) {
-      next.delete("category");
-      changed = true;
-    }
-
-    if (changed) setSearchParams(next, { replace: true });
-  }, [
-    category,
-    page,
-    pageSize,
-    search,
-    searchParams,
-    setSearchParams,
-    sort,
-    status,
-  ]);
+    saveState(PRODUCT_LIST_STATE_KEY, tableState);
+  }, [tableState]);
 
   useEffect(() => {
     if (!searchIsSettled) return undefined;
@@ -187,31 +161,31 @@ export default function AdminProductListView() {
         action.payload.meta?.totalPages ?? 1,
       );
       if (page > fetchedTotalPages) {
-        setSearchParams(
-          (current) => {
-            const next = new URLSearchParams(current);
-            next.set("page", String(fetchedTotalPages));
-            return next;
-          },
-          { replace: true },
-        );
+        setTableState((current) => ({ ...current, page: fetchedTotalPages }));
       }
     });
     return () => {
       active = false;
     };
-  }, [
-    dispatch,
-    listParams,
-    page,
-    refreshVersion,
-    searchIsSettled,
-    setSearchParams,
-  ]);
+  }, [dispatch, listParams, page, refreshVersion, searchIsSettled]);
 
   useEffect(() => {
-    dispatch(fetchCategories({ all: true }));
+    dispatch(fetchCategories({ all: true })).then((action) => {
+      if (action.meta.requestStatus === "fulfilled") {
+        setCategoriesLoaded(true);
+      }
+    });
   }, [dispatch]);
+
+  useEffect(() => {
+    if (
+      categoriesLoaded &&
+      category &&
+      !categories.some((item) => item.id === category)
+    ) {
+      setTableState((current) => ({ ...current, category: "", page: 1 }));
+    }
+  }, [categories, categoriesLoaded, category]);
 
   const columns = [
     {
@@ -407,20 +381,12 @@ export default function AdminProductListView() {
             <MagnifyingGlassIcon className="pointer-events-none absolute top-1/2 left-3.5 h-5 w-5 -translate-y-1/2 text-slate-400" />
             <input
               value={search}
-              onChange={(e) => {
-                const replace = searchEditRef.current;
-                searchEditRef.current = true;
-                updateQuery(
+              onChange={(e) =>
+                updateTableState(
                   { search: e.target.value },
-                  { resetPage: true, replace },
-                );
-              }}
-              onFocus={() => {
-                searchEditRef.current = false;
-              }}
-              onBlur={() => {
-                searchEditRef.current = false;
-              }}
+                  { resetPage: true },
+                )
+              }
               placeholder="Search products…"
               className="input-base pl-11"
             />
@@ -429,7 +395,7 @@ export default function AdminProductListView() {
             <Select
               value={category}
               onChange={(e) =>
-                updateQuery(
+                updateTableState(
                   { category: e.target.value },
                   { resetPage: true },
                 )
@@ -447,7 +413,10 @@ export default function AdminProductListView() {
             <Select
               value={status}
               onChange={(e) =>
-                updateQuery({ status: e.target.value }, { resetPage: true })
+                updateTableState(
+                  { status: e.target.value },
+                  { resetPage: true },
+                )
               }
             >
               <option value="">All status</option>
@@ -460,9 +429,9 @@ export default function AdminProductListView() {
           </div>
           <div className="sm:w-36">
             <Select
-              value={String(pageSize)}
+              value={String(limit)}
               onChange={(e) =>
-                updateQuery(
+                updateTableState(
                   { limit: Number(e.target.value) },
                   { resetPage: true },
                 )
@@ -479,7 +448,7 @@ export default function AdminProductListView() {
             <Select
               value={sort}
               onChange={(e) =>
-                updateQuery({ sort: e.target.value }, { resetPage: true })
+                updateTableState({ sort: e.target.value }, { resetPage: true })
               }
             >
               {SORT_OPTIONS.map((option) => (
@@ -489,6 +458,17 @@ export default function AdminProductListView() {
               ))}
             </Select>
           </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="md"
+            leftIcon={ArrowPathIcon}
+            onClick={resetFilters}
+            className="shrink-0 whitespace-nowrap sm:self-end"
+            aria-label="Reset all product filters"
+          >
+            Reset Filters
+          </Button>
         </div>
       </div>
 
@@ -520,7 +500,7 @@ export default function AdminProductListView() {
           <Pagination
             page={page}
             totalPages={totalPages}
-            onChange={(nextPage) => updateQuery({ page: nextPage })}
+            onChange={(nextPage) => updateTableState({ page: nextPage })}
           />
         </>
       )}
