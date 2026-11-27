@@ -158,7 +158,16 @@ export default function ProductsView() {
       size: sizeParam || undefined,
       sort: sort || undefined,
     }),
-    [page, debouncedSearch, category, subcategory, maxPrice, colorParam, sizeParam, sort],
+    [
+      page,
+      debouncedSearch,
+      category,
+      subcategory,
+      maxPrice,
+      colorParam,
+      sizeParam,
+      sort,
+    ],
   );
 
   useEffect(() => {
@@ -239,11 +248,20 @@ export default function ProductsView() {
     [categories, category],
   );
 
-  const selectedCategorySubcategories = Array.isArray(
-    selectedCategoryObj?.subcategories,
-  )
-    ? selectedCategoryObj.subcategories
-    : [];
+  const selectedCategorySubcategories = useMemo(
+    () =>
+      Array.isArray(selectedCategoryObj?.subcategories)
+        ? selectedCategoryObj.subcategories
+        : [],
+    [selectedCategoryObj],
+  );
+  const selectedSubcategoryObj = useMemo(
+    () =>
+      selectedCategorySubcategories.find(
+        (sub) => sub.id === subcategory || sub.slug === subcategory,
+      ) || null,
+    [selectedCategorySubcategories, subcategory],
+  );
 
   useEffect(() => {
     if (!subcategory || !selectedCategoryObj) return;
@@ -377,102 +395,6 @@ export default function ProductsView() {
       </div>
 
       <div>
-        <h3 className="mb-3 text-sm font-semibold text-slate-800">
-          Subcategories
-        </h3>
-        {!selectedCategoryObj ? (
-          <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-500">
-            Select a main category to view subcategories.
-          </p>
-        ) : selectedCategorySubcategories.length === 0 ? (
-          <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-500">
-            No subcategories available for this main category.
-          </p>
-        ) : (
-          <div className="space-y-1">
-            <button
-              type="button"
-              onClick={() => updateParam("subcategory", "")}
-              className={classNames(
-                "flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm transition",
-                !subcategory
-                  ? "bg-primary-50 text-primary-700 font-medium"
-                  : "text-slate-600 hover:bg-slate-50",
-              )}
-            >
-              <span
-                className={classNames(
-                  "flex h-7 w-7 shrink-0 items-center justify-center rounded-md",
-                  !subcategory
-                    ? "bg-primary-100 text-primary-700"
-                    : "bg-slate-100 text-slate-500",
-                )}
-              >
-                <Squares2X2Icon className="h-4 w-4" />
-              </span>
-              <span className="min-w-0 flex-1 truncate text-left">
-                All subcategories
-              </span>
-              <span className="shrink-0 text-xs text-slate-400">
-                {selectedCategorySubcategories.reduce(
-                  (sum, subcat) => sum + (subcat._count?.products ?? 0),
-                  0,
-                )}
-              </span>
-            </button>
-            <div className="max-h-80 space-y-2 overflow-y-auto pr-1">
-              {selectedCategorySubcategories.map((subcat) => {
-                const subKey = subcat.slug || subcat.id;
-                const activeSub = subcategory === subKey;
-                const subImageUrl =
-                  resolveMediaUrl(subcat.image) ||
-                  resolveMediaUrl(selectedCategoryObj?.image);
-                const subCount = subcat._count?.products ?? 0;
-                return (
-                  <button
-                    key={subcat.id}
-                    type="button"
-                    onClick={() => updateParam("subcategory", subKey)}
-                    className={classNames(
-                      "flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm transition",
-                      activeSub
-                        ? "bg-primary-50 text-primary-700 font-medium"
-                        : "text-slate-600 hover:bg-slate-50",
-                    )}
-                  >
-                    <span
-                      className={classNames(
-                        "flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-md",
-                        activeSub
-                          ? "bg-primary-100 text-primary-700"
-                          : "bg-slate-100 text-slate-500",
-                      )}
-                    >
-                      {subImageUrl ? (
-                        <img
-                          src={subImageUrl}
-                          alt=""
-                          className="h-full w-full object-cover"
-                        />
-                      ) : (
-                        <TagIcon className="h-4 w-4" />
-                      )}
-                    </span>
-                    <span className="min-w-0 flex-1 truncate text-left">
-                      {subcat.title || subcat.name}
-                    </span>
-                    <span className="shrink-0 text-xs text-slate-400">
-                      {subCount}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
-      </div>
-
-      <div>
         <h3 className="mb-3 text-sm font-semibold text-slate-800">Colors</h3>
         <div className="space-y-2">
           {colors.map((color) => {
@@ -554,15 +476,7 @@ export default function ProductsView() {
     <div className="container-app py-8">
       <Breadcrumb items={[{ label: "Products" }]} />
 
-      <div className="mt-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">
-            {selectedCategoryName}
-          </h1>
-          <p className="mt-1 text-sm text-slate-500">
-            {totalItems} product{totalItems !== 1 && "s"} found
-          </p>
-        </div>
+      <div className="mt-6 flex justify-end">
         <div className="flex items-center gap-3">
           <Button
             variant="outline"
@@ -589,7 +503,12 @@ export default function ProductsView() {
 
       <div className="mt-6 grid gap-8 lg:grid-cols-[260px_1fr]">
         {/* Desktop filters */}
-        <aside className="hidden lg:block">
+        <aside
+          className={classNames(
+            "hidden lg:block",
+            selectedCategorySubcategories.length > 0 && "lg:mt-8",
+          )}
+        >
           <div className="card min-h-112 p-5">{FilterPanel}</div>
         </aside>
 
@@ -617,6 +536,54 @@ export default function ProductsView() {
         )}
 
         <div className="min-w-0">
+          {selectedCategorySubcategories.length > 0 && (
+            <section className="mb-6" aria-label="Subcategory filters">
+              <h2 className="mb-3 text-sm font-semibold text-slate-700">
+                Browse {getCategoryLabel(selectedCategoryObj)} by subcategory
+              </h2>
+              <div
+                role="group"
+                aria-label="Subcategories"
+                className="flex flex-nowrap gap-2 overflow-x-auto pb-2 sm:flex-wrap sm:overflow-visible"
+              >
+                <button
+                  type="button"
+                  aria-pressed={!subcategory}
+                  onClick={() => updateParam("subcategory", "")}
+                  className={classNames(
+                    "shrink-0 rounded-full border px-4 py-2 text-sm font-medium transition-colors",
+                    !subcategory
+                      ? "border-primary-600 bg-primary-600 text-white"
+                      : "hover:border-primary-300 hover:bg-primary-50 hover:text-primary-700 border-slate-200 bg-white text-slate-600",
+                  )}
+                >
+                  All {getCategoryLabel(selectedCategoryObj)}
+                </button>
+                {selectedCategorySubcategories.map((subcat) => {
+                  const isSelected = selectedSubcategoryObj?.id === subcat.id;
+                  return (
+                    <button
+                      key={subcat.id}
+                      type="button"
+                      aria-pressed={isSelected}
+                      onClick={() =>
+                        updateParam("subcategory", subcat.slug || subcat.id)
+                      }
+                      className={classNames(
+                        "shrink-0 rounded-full border px-4 py-2 text-sm font-medium transition-colors",
+                        isSelected
+                          ? "border-primary-600 bg-primary-600 text-white"
+                          : "hover:border-primary-300 hover:bg-primary-50 hover:text-primary-700 border-slate-200 bg-white text-slate-600",
+                      )}
+                    >
+                      {subcat.title || subcat.name}
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
           {productsError ? (
             <ErrorState
               title="Could not load products"
