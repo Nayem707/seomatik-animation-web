@@ -17,6 +17,7 @@ import EmptyState from "@/components/common/EmptyState";
 import ErrorState from "@/components/common/ErrorState";
 import LoadingSpinner from "@/components/common/LoadingSpinner";
 import { api } from "@/services/api";
+import { BD_DISTRICTS, getThanas } from "@/constants/bdLocations";
 
 const emptyForm = {
   type: "SHIPPING",
@@ -26,7 +27,7 @@ const emptyForm = {
   area: "",
   city: "",
   postalCode: "",
-  country: "United States",
+  country: "Bangladesh",
   isDefault: false,
 };
 
@@ -59,6 +60,8 @@ export default function AddressesView() {
   }, []);
 
   const set = (key) => (e) => setForm({ ...form, [key]: e.target.value });
+  const setDistrict = (e) =>
+    setForm((current) => ({ ...current, city: e.target.value, area: "" }));
 
   const openAdd = () => {
     setEditingId(null);
@@ -88,9 +91,12 @@ export default function AddressesView() {
       !form.phone.trim() ||
       !form.street.trim() ||
       !form.city.trim() ||
+      (BD_DISTRICTS.includes(form.city) && !form.area.trim()) ||
       !form.country.trim()
     ) {
-      toast.error("Please fill in all required fields (name, phone, street, city, country)");
+      toast.error(
+        "Please fill in all required fields (name, phone, street, district, thana/upazila, country)",
+      );
       return;
     }
 
@@ -133,6 +139,10 @@ export default function AddressesView() {
       setSaving(false);
     }
   };
+
+  const thanas = getThanas(form.city);
+  const isLegacyDistrict = form.city && !BD_DISTRICTS.includes(form.city);
+  const isLegacyThana = form.area && !thanas.includes(form.area);
 
   const remove = async (id) => {
     try {
@@ -288,8 +298,29 @@ export default function AddressesView() {
               onChange={set("street")}
             />
           </div>
-          <Input label="Area" value={form.area} onChange={set("area")} />
-          <Input label="City" value={form.city} onChange={set("city")} />
+          <Select label="District" value={form.city} onChange={setDistrict}>
+            <option value="">-- Select district --</option>
+            {isLegacyDistrict && <option value={form.city}>{form.city}</option>}
+            {BD_DISTRICTS.map((district) => (
+              <option key={district} value={district}>
+                {district}
+              </option>
+            ))}
+          </Select>
+          <Select
+            label="Thana / Upazila"
+            value={form.area}
+            onChange={set("area")}
+            disabled={!form.city}
+          >
+            <option value="">-- Select thana / upazila --</option>
+            {isLegacyThana && <option value={form.area}>{form.area}</option>}
+            {thanas.map((thana) => (
+              <option key={thana} value={thana}>
+                {thana}
+              </option>
+            ))}
+          </Select>
           <Input
             label="Postal code"
             value={form.postalCode}
